@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use this software, or parts of its code, please cite it as below."
+type: software
+title: "Lampyris"
+abstract: >-
+  Dims the screens after a period of inactivity, before the desktop blanks them, and
+  restores the brightness on activity: external monitors through DDC/CI, the laptop's
+  built-in screen through the kernel backlight. Designed for any Linux desktop or
+  window manager: it is started by idle daemons such as xidlehook, swayidle, hypridle
+  and many others, and has a built-in watcher for GNOME.
+authors:
+  - given-names: "Nicola Davide"
+    family-names: "Mannarelli"
+    alias: "nidamanx"
+repository-code: "https://github.com/nidamanx/lampyris"
+url: "https://github.com/nidamanx/lampyris"
+license: AGPL-3.0-or-later
+keywords:
+  - linux
+  - ddc-ci
+  - ddcutil
+  - monitor
+  - brightness
+  - dimming
+  - idle
+  - power-saving
+  - xfce
+  - gnome
+  - wayland
+  - x11
+  - swayidle
+  - hypridle
+  - xidlehook
+  - cli
+  - backlight
+  - laptop

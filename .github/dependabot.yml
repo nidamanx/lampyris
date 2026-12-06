@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # One pull request for all actions: parts of the same action (such as CodeQL's
+    # init and analyze) must always move to a new version together
+    groups:
+      github-actions:
+        patterns:
+          - "*"

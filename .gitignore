@@ -1,0 +1,45 @@
+# Python bytecode, caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Built packages: releases are built and published only by GitHub Actions
+build/
+dist/
+*.egg-info/
+*.whl
+*.tar.gz
+
+# Secrets never go in the repository, not even encrypted (CI secrets only)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.enc
+*.gpg
+*.age
+*.kdbx
+*.ppk
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+.netrc
+.pgpass
+.htpasswd
+credentials.json
+# A public key kept on purpose (e.g. a debug key) needs its own "!path" line here
+# and an entry in ALLOWED of scripts/check-secrets.sh
