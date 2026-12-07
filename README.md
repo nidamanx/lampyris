@@ -15,49 +15,145 @@ It works with **external monitors** (through **DDC/CI**) and with the laptop's
 
 ## Why
 
-Desktop environments dim only the laptop's screen, which has a backlight controlled by
-the kernel, and not all of them do it. External monitors have no such backlight: their
-brightness can only be changed through DDC/CI, so the "dim before blank" step does
-nothing on them. Lampyris handles every connected screen the same way, in any desktop
-environment or window manager.
+Desktop environments that dim the screen before turning it off do it through the kernel
+backlight, which only the laptop's built-in screen has (GNOME's dimming, for example,
+leaves external monitors as they are). External monitors change
+brightness only through DDC/CI. Lampyris dims every connected screen, external and
+built-in, in the same way.
 
 ## Features
 
 - Hardware brightness, not a filter on the image: DDC/CI (`ddcutil`) for external
   monitors, the kernel backlight for the built-in screen.
-- Simple commands, the same in every desktop environment: `lampyris dim` and
-  `lampyris restore`.
-- Works with the programs that detect inactivity, such as `xidlehook`, `xss-lock`,
-  `swayidle`, `hypridle` and many others.
-- On GNOME it works on its own and respects requests not to go idle: no dimming while
-  you watch a video.
-- Two settings: how much to dim (default: to 50 % of the current brightness) and after
-  how long without activity (default: 5 minutes). Set a delay shorter than the time
-  after which the screen turns off.
-- The original brightness is saved and restored even after an unexpected interruption.
+- Two commands, `lampyris dim` and `lampyris restore`, that any program detecting
+  inactivity can run.
+- On GNOME it detects inactivity by itself and respects requests not to go idle: no
+  dimming while a video is playing.
+- Two settings: the brightness while dimmed (default: 20 % of each screen's maximum) and
+  the inactivity before dimming (default: 300 seconds).
+- The original brightness is saved to a file. The GNOME watcher restores it when it
+  stops, and, after a crash, as soon as it starts again. A brightness changed by hand
+  while dimmed is left as it is.
 - No internet access and no data collected; root is not needed.
 
 ## Requirements
 
+- Python 3.11 or later.
 - For external monitors: `ddcutil` working for your user (`ddcutil detect` lists the
   monitor) and DDC/CI enabled in the monitor's menu (some models ship with it turned
   off).
 - For the built-in screen: a device in `/sys/class/backlight/` and systemd-logind, which
   allows changing its brightness without root.
-- Python 3.11 or later.
+- For the GNOME watcher: the Python bindings for GObject (`python3-gi` on Debian).
+
+## Installation
+
+Lampyris is one executable file, installed for your user only: no root needed.
+
+1. External monitors only: install `ddcutil`. On Debian:
+
+   ```bash
+   sudo apt install ddcutil
+   ```
+
+   Then restart the computer, so that the `i2c-dev` module is loaded and your user can
+   access the monitors. Check with `ddcutil detect`.
+
+2. Build Lampyris from the source code and copy it to `~/.local/bin`:
+
+   ```bash
+   git clone https://github.com/nidamanx/lampyris.git
+   cd lampyris
+   scripts/build.sh
+   install -D -m 755 dist/lampyris ~/.local/bin/lampyris
+   lampyris --version
+   ```
+
+   `~/.local/bin` must be in your `PATH`: on Debian it is added at login when the
+   directory exists, so log out and in once after creating it.
+
+To uninstall: delete `~/.local/bin/lampyris`, `~/.config/lampyris/`,
+`~/.local/state/lampyris/` and, on GNOME, the service described below.
+
+## Usage
+
+```console
+$ lampyris status
+intel_backlight [backlight]: 2000/4882
+BenQ EX240 (bus 11) [ddc]: 80/100
+$ lampyris dim
+intel_backlight: 2000 -> 976
+BenQ EX240 (bus 11): 80 -> 20
+$ lampyris restore
+intel_backlight: 976 -> 2000
+BenQ EX240 (bus 11): 20 -> 80
+```
+
+- `lampyris dim` saves the current brightness of every screen and lowers it.
+  Running it again changes nothing and keeps the saved values.
+- `lampyris restore` brings back the saved brightness. If you changed a screen's
+  brightness by hand while it was dimmed, that screen is left as it is.
+- `lampyris status` shows every screen; `lampyris status --json` gives the same
+  information for scripts.
+- `lampyris --help` and `lampyris COMMAND --help` list the options.
+
+Exit codes: 0 done, 1 an error on at least one screen (the others are handled), 2 wrong
+usage, 3 no screen found.
+
+## GNOME
+
+`lampyris watch --backend gnome` follows GNOME's inactivity: it runs `dim` after the
+set time without activity and `restore` at the first activity. While an application
+asks GNOME not to go idle (a video playing, for example) nothing is dimmed.
+
+To start it with every session, install the systemd user service:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp contrib/systemd/lampyris-gnome.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now lampyris-gnome.service
+```
+
+Its messages: `journalctl --user -u lampyris-gnome.service`.
+
+GNOME's own dimming lowers only the built-in screen, at half of the screen blank delay.
+Turn it off, so that only Lampyris dims the screens: Settings → Power → Dim Screen (the
+switch is shown only when GNOME controls the screen brightness), or this command:
+
+```bash
+gsettings set org.gnome.settings-daemon.plugins.power idle-dim false
+```
+
+The delay must be shorter than the time after which GNOME turns the screen off (in
+Settings, under Power; `gsettings get org.gnome.desktop.session idle-delay` shows it in
+seconds); otherwise the watcher writes a warning in its messages.
+
+## Settings
+
+Optional file `~/.config/lampyris/config.toml`:
+
+```toml
+delay = 300   # seconds of inactivity before dimming
+level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
+```
+
+- `delay`: seconds of inactivity before dimming. The GNOME watcher uses it: after
+  changing it, run `systemctl --user restart lampyris-gnome.service`.
+- `level`: brightness while dimmed, in % of each screen's maximum (1–100). It applies
+  from the next dim. A screen already darker than this level is left as it is.
+- The options `--level` and `--delay` take precedence over the file. A wrong value is
+  reported and replaced by its default.
 
 ## Supported environments
 
-Except on GNOME, where it has built-in inactivity detection, Lampyris does not detect
-inactivity by itself: it is started by a program that does. Turning the screen off stays
-with the desktop environment or with that program.
+| Environment | Inactivity detection | Tested |
+|---|---|---|
+| GNOME 48 on Wayland | built into Lampyris (`lampyris watch --backend gnome`) | Debian 13 |
 
-| Environment | Inactivity detection |
-|---|---|
-| GNOME (Wayland and X11) | built into Lampyris |
-| XFCE and other X11 window managers (i3, Openbox and many others) | `xidlehook` or `xss-lock` |
-| wlroots compositors (sway, labwc, river and many others) | `swayidle` |
-| Hyprland | `hypridle` |
+In other environments, any program that runs a command after a time without activity
+and another one when activity resumes can run `lampyris dim` and `lampyris restore`.
+Turning the screen off stays with the desktop environment or with that program.
 
 ## License and disclaimer
 

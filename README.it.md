@@ -15,50 +15,150 @@ integrato** del portatile (tramite la retroilluminazione del kernel).
 
 ## Perché
 
-Gli ambienti grafici abbassano la luminosità solo dello schermo del portatile, che ha una
-retroilluminazione controllata dal kernel, e non tutti lo fanno.
-I monitor esterni non hanno quella retroilluminazione: la loro luminosità si cambia solo
-via DDC/CI, quindi il passaggio «abbassa prima di spegnere» su di loro non fa niente.
-Lampyris tratta allo stesso modo tutti gli schermi collegati, in qualunque ambiente
-grafico o window manager.
+Gli ambienti grafici che abbassano la luminosità prima di spegnere lo schermo lo fanno
+tramite la retroilluminazione del kernel, che ha solo lo schermo integrato del
+portatile (l'attenuazione di GNOME, per esempio, lascia com'è il monitor esterno). I monitor esterni cambiano luminosità solo tramite DDC/CI. Lampyris
+abbassa allo stesso modo tutti gli schermi collegati, esterni e integrati.
 
 ## Funzioni
 
 - Luminosità hardware, non un filtro sull'immagine: DDC/CI (`ddcutil`) per i monitor
   esterni, retroilluminazione del kernel per lo schermo integrato.
-- Comandi semplici, uguali in ogni ambiente grafico: `lampyris dim` e `lampyris restore`.
-- Si collega ai programmi che rilevano l'inattività, come `xidlehook`, `xss-lock`,
-  `swayidle`, `hypridle` e molti altri.
-- Su GNOME funziona da solo e rispetta i programmi che bloccano l'inattività: niente
-  abbassamento mentre guardi un video.
-- Due impostazioni: quanto abbassare la luminosità (predefinito: al 50 % di quella
-  attuale) e dopo quanto tempo di inattività (predefinito: 5 minuti). Imposta un'attesa
-  più breve del tempo dopo cui lo schermo si spegne.
-- La luminosità originale viene salvata e ripristinata anche dopo un'interruzione
-  improvvisa.
+- Due comandi, `lampyris dim` e `lampyris restore`, che qualunque programma capace di
+  rilevare l'inattività può eseguire.
+- Su GNOME rileva da solo l'inattività e rispetta i programmi che la bloccano: niente
+  abbassamento mentre è in riproduzione un video.
+- Due impostazioni: la luminosità durante l'abbassamento (predefinita: 20 % del massimo
+  di ogni schermo) e l'inattività prima di abbassare (predefinita: 300 secondi).
+- La luminosità originale viene salvata in un file. Il watcher di GNOME la ripristina
+  quando si ferma e, dopo un crash, appena riparte. Una luminosità cambiata a mano
+  durante l'abbassamento resta com'è.
 - Nessun accesso a internet e nessun dato raccolto; non serve l'utente root.
 
 ## Requisiti
 
+- Python 3.11 o successivo.
 - Per i monitor esterni: `ddcutil` funzionante per il tuo utente (`ddcutil detect`
   mostra il monitor) e DDC/CI attivo nel menu del monitor (in alcuni modelli è spento di
   fabbrica).
 - Per lo schermo integrato: un dispositivo in `/sys/class/backlight/` e systemd-logind,
   che permette di cambiarne la luminosità senza l'utente root.
-- Python 3.11 o successivo.
+- Per il watcher di GNOME: i binding Python di GObject (`python3-gi` su Debian).
+
+## Installazione
+
+Lampyris è un unico file eseguibile, installato solo per il tuo utente: non serve
+l'utente root.
+
+1. Solo per i monitor esterni: installa `ddcutil`. Su Debian:
+
+   ```bash
+   sudo apt install ddcutil
+   ```
+
+   Poi riavvia il computer, così il modulo `i2c-dev` viene caricato e il tuo utente può
+   accedere ai monitor. Verifica con `ddcutil detect`.
+
+2. Costruisci Lampyris dal codice sorgente e copialo in `~/.local/bin`:
+
+   ```bash
+   git clone https://github.com/nidamanx/lampyris.git
+   cd lampyris
+   scripts/build.sh
+   install -D -m 755 dist/lampyris ~/.local/bin/lampyris
+   lampyris --version
+   ```
+
+   `~/.local/bin` deve essere nel tuo `PATH`: su Debian viene aggiunto all'accesso se la
+   cartella esiste, quindi dopo averla creata esci e rientra una volta.
+
+Per disinstallare: cancella `~/.local/bin/lampyris`, `~/.config/lampyris/`,
+`~/.local/state/lampyris/` e, su GNOME, il servizio descritto sotto.
+
+## Uso
+
+```console
+$ lampyris status
+intel_backlight [backlight]: 2000/4882
+BenQ EX240 (bus 11) [ddc]: 80/100
+$ lampyris dim
+intel_backlight: 2000 -> 976
+BenQ EX240 (bus 11): 80 -> 20
+$ lampyris restore
+intel_backlight: 976 -> 2000
+BenQ EX240 (bus 11): 20 -> 80
+```
+
+- `lampyris dim` salva la luminosità attuale di ogni schermo e la abbassa. Eseguirlo di
+  nuovo non cambia niente e tiene i valori salvati.
+- `lampyris restore` riporta la luminosità salvata. Se durante l'abbassamento hai
+  cambiato a mano la luminosità di uno schermo, quello schermo resta com'è.
+- `lampyris status` mostra tutti gli schermi; `lampyris status --json` dà le stesse
+  informazioni per gli script.
+- `lampyris --help` e `lampyris COMANDO --help` elencano le opzioni.
+
+Codici di uscita: 0 fatto, 1 errore su almeno uno schermo (gli altri vengono gestiti),
+2 uso errato, 3 nessuno schermo trovato.
+
+## GNOME
+
+`lampyris watch --backend gnome` segue l'inattività di GNOME: esegue `dim` dopo il tempo
+impostato senza attività e `restore` alla prima attività. Finché un'applicazione chiede
+a GNOME di non considerare inattiva la sessione (per esempio un video in riproduzione)
+non viene abbassato niente.
+
+Per avviarlo a ogni sessione, installa il servizio utente di systemd:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp contrib/systemd/lampyris-gnome.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now lampyris-gnome.service
+```
+
+I suoi messaggi: `journalctl --user -u lampyris-gnome.service`.
+
+L'attenuazione di GNOME abbassa solo lo schermo integrato, a metà del ritardo dello
+schermo nero. Disattivala, così gli schermi li abbassa solo Lampyris: Impostazioni →
+Energia → Risparmio energetico → «Oscura lo schermo» (l'interruttore compare solo quando
+GNOME controlla la luminosità dello schermo), oppure questo comando:
+
+```bash
+gsettings set org.gnome.settings-daemon.plugins.power idle-dim false
+```
+
+L'attesa deve essere più breve del tempo dopo cui GNOME spegne lo schermo
+(Impostazioni → Energia → Risparmio energetico → «Schermo nero automatico», «Ritardo»;
+`gsettings get org.gnome.desktop.session idle-delay` lo mostra in secondi); altrimenti
+il watcher scrive un avviso nei suoi messaggi.
+
+## Impostazioni
+
+File facoltativo `~/.config/lampyris/config.toml`:
+
+```toml
+delay = 300   # seconds of inactivity before dimming
+level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
+```
+
+- `delay`: secondi di inattività prima di abbassare. Lo usa il watcher di GNOME: dopo
+  averlo cambiato, esegui `systemctl --user restart lampyris-gnome.service`.
+- `level`: luminosità durante l'abbassamento, in % del massimo di ogni schermo (1–100).
+  Vale dal successivo abbassamento. Uno schermo già più scuro di questo livello resta
+  com'è.
+- Le opzioni `--level` e `--delay` hanno la precedenza sul file. Un valore sbagliato
+  viene segnalato e sostituito dal suo predefinito.
 
 ## Ambienti supportati
 
-Tranne su GNOME, dove ha un rilevamento integrato, Lampyris non rileva l'inattività da
-solo: lo avvia un programma che la rileva. Lo spegnimento dello schermo resta all'ambiente
-grafico o a quel programma.
+| Ambiente | Rilevamento dell'inattività | Provato |
+|---|---|---|
+| GNOME 48 su Wayland | integrato in Lampyris (`lampyris watch --backend gnome`) | Debian 13 |
 
-| Ambiente | Rilevamento dell'inattività |
-|---|---|
-| GNOME (Wayland e X11) | integrato in Lampyris |
-| XFCE e altri window manager X11 (i3, Openbox e molti altri) | `xidlehook` o `xss-lock` |
-| Compositor wlroots (sway, labwc, river e molti altri) | `swayidle` |
-| Hyprland | `hypridle` |
+Negli altri ambienti, qualunque programma che esegue un comando dopo un tempo senza
+attività e un altro alla ripresa dell'attività può eseguire `lampyris dim` e
+`lampyris restore`. Lo spegnimento dello schermo resta all'ambiente grafico o a quel
+programma.
 
 ## Licenza ed esclusione di responsabilità
 
