@@ -51,8 +51,8 @@ def self_command(*args: str) -> tuple[list[str], dict[str, str]]:
 def blank_warning(delay: int, idle_delay: int) -> str | None:
     if idle_delay and delay >= idle_delay:
         return (
-            f"GNOME blanks the screens after {idle_delay} s of inactivity (idle-delay), "
-            f"not later than the dim after {delay} s: use a shorter --delay"
+            f"the dim after {delay} s comes too late: GNOME blanks the screens after "
+            f"{idle_delay} s (idle-delay); use a --delay below {idle_delay}"
         )
     return None
 
