@@ -7,8 +7,9 @@ import logging
 import sys
 from dataclasses import asdict
 
-from lampyris import __version__, core
+from lampyris import __version__, core, watch
 from lampyris.state import Store, process_start
+from lampyris.watch import gnome
 
 EXIT_OK = 0
 EXIT_ERROR = 1  # at least one screen failed; the others were handled
@@ -28,6 +29,25 @@ def _ratio(text: str) -> float:
     return value
 
 
+def _delay(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number of seconds: {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1: {text}")
+    return value
+
+
+def _add_ratio(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--ratio",
+        type=_ratio,
+        default=core.RATIO,
+        help=f"fraction of the current brightness to keep (default: {core.RATIO})",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lampyris",
@@ -36,16 +56,26 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"lampyris {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
-    dim = commands.add_parser("dim", help="lower the brightness of every screen")
-    dim.add_argument(
-        "--ratio",
-        type=_ratio,
-        default=core.RATIO,
-        help=f"fraction of the current brightness to keep (default: {core.RATIO})",
-    )
+    _add_ratio(commands.add_parser("dim", help="lower the brightness of every screen"))
     commands.add_parser("restore", help="bring back the brightness saved by dim")
     status = commands.add_parser("status", help="show every screen and its saved brightness")
     status.add_argument("--json", action="store_true", help="machine-readable output")
+    watcher = commands.add_parser(
+        "watch", help="run dim and restore by itself, following the desktop's idle state"
+    )
+    watcher.add_argument(
+        "--backend",
+        required=True,
+        choices=["gnome"],
+        help="where inactivity is read from: gnome (Mutter, needs python3-gi)",
+    )
+    watcher.add_argument(
+        "--delay",
+        type=_delay,
+        default=watch.DELAY,
+        help=f"seconds of inactivity before dimming (default: {watch.DELAY})",
+    )
+    _add_ratio(watcher)
     return parser
 
 
@@ -77,6 +107,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         parser.print_help(sys.stderr)
         return EXIT_USAGE
+    if args.command == "watch":
+        logging.getLogger().setLevel(logging.INFO)
+        try:
+            return gnome.run(args.delay, args.ratio)
+        except gnome.GiMissing as exc:
+            print(f"lampyris: {exc}", file=sys.stderr)
+            return EXIT_ERROR
 
     store = Store()
     try:
