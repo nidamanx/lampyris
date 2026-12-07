@@ -36,6 +36,14 @@ class FakeDdcutil:
         return self.read().get("calls", [])
 
 
+@pytest.fixture(autouse=True)
+def config_home(tmp_path, monkeypatch):
+    """Tests never read the real ~/.config; write config.toml here to use settings."""
+    directory = tmp_path / "xdg-config"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(directory))
+    return directory / "lampyris"
+
+
 @pytest.fixture
 def bin_dir(tmp_path, monkeypatch):
     """An empty directory used as the whole PATH: only the fakes linked here exist."""

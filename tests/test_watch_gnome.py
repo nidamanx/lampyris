@@ -30,7 +30,7 @@ def setup():
     monitor = FakeMonitor()
     spawned = []
     stopped = []
-    watcher = Watcher(monitor, spawned.append, stopped.append, delay=300, ratio=0.5)
+    watcher = Watcher(monitor, spawned.append, stopped.append, delay=300, level=None)
     return watcher, monitor, spawned, stopped
 
 
@@ -51,7 +51,7 @@ def test_idle_dims_and_activity_restores(setup):
     watcher, monitor, spawned, _ = setup
     assert appear(watcher, monitor) == 300_000
     watcher.fired(7)
-    assert spawned == [["dim", "--ratio", "0.5"]]
+    assert spawned == [["dim"]]
     monitor.active[-1](8, None)
     watcher.fired(8)
     assert spawned[-1] == ["restore"]
@@ -65,7 +65,7 @@ def test_active_watch_is_requested_again_after_each_dim(setup):
         watcher.fired(7)
         monitor.active[-1](active_id, None)
         watcher.fired(active_id)
-    assert spawned == [["dim", "--ratio", "0.5"], ["restore"]] * 2
+    assert spawned == [["dim"], ["restore"]] * 2
     assert len(monitor.active) == 2
 
 
@@ -75,7 +75,15 @@ def test_second_idle_event_while_dimmed_adds_no_second_active_watch(setup):
     watcher.fired(7)
     watcher.fired(7)
     assert len(monitor.active) == 1
-    assert spawned == [["dim", "--ratio", "0.5"]] * 2
+    assert spawned == [["dim"]] * 2
+
+
+def test_level_given_to_the_watcher_goes_to_every_dim():
+    monitor, spawned = FakeMonitor(), []
+    watcher = Watcher(monitor, spawned.append, [].append, delay=60, level=35)
+    appear(watcher, monitor)
+    watcher.fired(7)
+    assert spawned == [["dim", "--level", "35"]]
 
 
 def test_unknown_watch_ids_are_ignored(setup):
@@ -131,7 +139,7 @@ def test_replies_from_a_vanished_monitor_are_ignored(setup):
     watcher.fired(7)
     assert spawned == []
     watcher.fired(20)
-    assert spawned == [["dim", "--ratio", "0.5"]]
+    assert spawned == [["dim"]]
 
 
 @pytest.mark.parametrize(
@@ -177,8 +185,8 @@ def test_self_command_from_the_single_file(tmp_path):
         ["watch"],
         ["watch", "--backend", "xfce"],
         ["watch", "--backend", "gnome", "--delay", "0"],
-        ["watch", "--backend", "gnome", "--delay", "1.5"],
-        ["watch", "--backend", "gnome", "--ratio", "1"],
+        ["watch", "--backend", "gnome", "--delay", "5m"],
+        ["watch", "--backend", "gnome", "--level", "101"],
     ],
 )
 def test_watch_usage_errors(argv):

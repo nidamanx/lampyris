@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Protocol
 
 import lampyris
+from lampyris.config import format_delay
 
 log = logging.getLogger(__name__)
 
@@ -51,8 +52,9 @@ def self_command(*args: str) -> tuple[list[str], dict[str, str]]:
 def blank_warning(delay: int, idle_delay: int) -> str | None:
     if idle_delay and delay >= idle_delay:
         return (
-            f"the dim after {delay} s comes too late: GNOME blanks the screens after "
-            f"{idle_delay} s (idle-delay); use a --delay below {idle_delay}"
+            f"the dim after {format_delay(delay)} comes too late: GNOME blanks the screens "
+            f"after {format_delay(idle_delay)} (idle-delay); use a shorter --delay or delay "
+            "in the settings file"
         )
     return None
 
@@ -66,13 +68,13 @@ class Watcher:
         spawn: Callable[[list[str]], None],
         stop: Callable[[int], None],
         delay: int,
-        ratio: float,
+        level: int | None,
     ) -> None:
         self.monitor = monitor
         self.spawn = spawn
         self.stop = stop
         self.delay = delay
-        self.ratio = ratio
+        self.level = level  # None: every dim reads the settings file
         self.generation = 0  # replies from a vanished monitor are ignored
         self.idle_id: int | None = None
         self.active_id: int | None = None
@@ -95,7 +97,7 @@ class Watcher:
                 self.stop(1)
                 return
             self.idle_id = watch_id
-            log.info("dimming after %d s of inactivity", self.delay)
+            log.info("dimming after %s of inactivity", format_delay(self.delay))
 
         self.monitor.add_idle_watch(self.delay * 1000, done)
 
@@ -115,7 +117,7 @@ class Watcher:
             self._restore()
 
     def _idle(self) -> None:
-        self.spawn(["dim", "--ratio", str(self.ratio)])
+        self.spawn(["dim"] if self.level is None else ["dim", "--level", str(self.level)])
         if self.dimmed:
             return  # the active watch is already requested
         self.dimmed = True
@@ -144,7 +146,7 @@ def _idle_delay(gio) -> int:
     return int(gio.Settings.new(SESSION_SCHEMA).get_value("idle-delay").unpack())
 
 
-def run(delay: int, ratio: float) -> int:
+def run(delay: int, level: int | None) -> int:
     try:
         import gi
 
@@ -219,7 +221,7 @@ def run(delay: int, ratio: float) -> int:
             )
 
     mutter = Mutter()
-    watcher = Watcher(mutter, spawn, stop, delay, ratio)
+    watcher = Watcher(mutter, spawn, stop, delay, level)
     subscription = 0
 
     def on_signal(_connection, _sender, _path, _interface, _signal, params, *_user_data) -> None:

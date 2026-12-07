@@ -4,6 +4,8 @@
 #   systemctl --user daemon-reload
 #   systemctl --user enable --now lampyris-gnome.service
 # Logs: journalctl --user -u lampyris-gnome.service
+# Settings: ~/.config/lampyris/config.toml; after changing delay, restart the unit:
+#   systemctl --user restart lampyris-gnome.service
 
 [Unit]
 Description=Lampyris: dim the screens when GNOME is idle

@@ -9,6 +9,7 @@ from lampyris.state import Start, Store
 BOOT = "b0"
 BENQ = "ddc:serial:FAKE00001"
 PANEL = "backlight:intel_backlight"
+LEVEL = 40  # BenQ 80/100 -> 40, panel 1982/4882 -> 1953
 
 
 @pytest.fixture
@@ -45,29 +46,38 @@ def set_ddc(fake, **changes):
 
 
 @pytest.mark.parametrize(
-    ("current", "maximum", "expected"),
+    ("maximum", "level", "expected"),
     [
-        (80, 100, 40),
-        (2, 100, 1),
-        (1, 100, 1),
-        (1982, 4882, 991),
-        (60, 4882, 49),  # 1 % of 4882, rounded up
-        (40, 4882, 40),  # already below the minimum: unchanged
+        (100, 20, 20),
+        (100, 1, 1),
+        (4882, 20, 976),
+        (4882, 1, 49),  # 1 % of 4882, rounded up
+        (10, 1, 1),  # never 0
+        (100, 100, 100),
     ],
 )
-def test_dimmed_value(current, maximum, expected):
-    assert core.dimmed_value(current, maximum, 0.5) == expected
+def test_dimmed_value(maximum, level, expected):
+    assert core.dimmed_value(maximum, level) == expected
+
+
+def test_dim_never_raises_a_darker_screen(screens, store, start):
+    _, panel = screens
+    panel.add("acpi_video0", 5, 100)
+    report = core.dim(store, start(), LEVEL)
+    assert "acpi_video0: 5 is not above the dim level 40" in report.lines
+    assert panel.brightness("acpi_video0") == 5
+    assert "backlight:acpi_video0" not in store.load().screens
 
 
 def test_dim_and_restore(screens, store, start):
     ddc, panel = screens
-    report = core.dim(store, start())
+    report = core.dim(store, start(), LEVEL)
     assert report.errors == []
     assert ddc.display(11)["brightness"] == 40
-    assert panel.brightness("intel_backlight") == 991
+    assert panel.brightness("intel_backlight") == 1953
     saved = store.load().screens
     assert (saved[BENQ].original, saved[BENQ].dimmed, saved[BENQ].address) == (80, 40, "11")
-    assert (saved[PANEL].original, saved[PANEL].dimmed) == (1982, 991)
+    assert (saved[PANEL].original, saved[PANEL].dimmed) == (1982, 1953)
 
     report = core.restore(store, start())
     assert report.errors == []
@@ -78,15 +88,15 @@ def test_dim_and_restore(screens, store, start):
 
 def test_invalid_display_is_never_touched(screens, store, start):
     ddc, _ = screens
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     core.restore(store, start())
     assert not [c for c in ddc.calls() if c[:2] == ["--bus", "19"]]
 
 
 def test_dim_twice_keeps_original(screens, store, start):
     ddc, _ = screens
-    core.dim(store, start())
-    report = core.dim(store, start())
+    core.dim(store, start(), LEVEL)
+    report = core.dim(store, start(), LEVEL)
     assert "BenQ EX240 (bus 11): already dimmed to 40" in report.lines
     assert ddc.display(11)["brightness"] == 40
     assert store.load().screens[BENQ].original == 80
@@ -104,7 +114,7 @@ def test_restore_without_state_calls_nothing(screens, store, start):
 
 def test_restore_leaves_manual_change(screens, store, start):
     ddc, _ = screens
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     set_ddc(ddc, brightness=70)  # e.g. with the monitor's own buttons
     report = core.restore(store, start())
     assert report.errors == []
@@ -115,16 +125,16 @@ def test_restore_leaves_manual_change(screens, store, start):
 
 def test_dim_replaces_stale_state(screens, store, start):
     ddc, _ = screens
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     set_ddc(ddc, brightness=70)
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     saved = store.load().screens[BENQ]
-    assert (saved.original, saved.dimmed) == (70, 35)
+    assert (saved.original, saved.dimmed) == (70, 40)
 
 
 def test_restore_retries_while_monitor_wakes(screens, store, start):
     ddc, _ = screens
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     set_ddc(ddc, fail=3)  # read + write of the first attempt, read of the second
     report = core.restore(store, start())
     assert report.errors == []
@@ -134,7 +144,7 @@ def test_restore_retries_while_monitor_wakes(screens, store, start):
 
 def test_restore_keeps_state_when_monitor_stays_off(screens, store, start):
     ddc, _ = screens
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     set_ddc(ddc, fail=99)
     report = core.restore(store, start())
     assert report.errors and "kept to retry at the next restore" in report.errors[0]
@@ -147,7 +157,7 @@ def test_restore_keeps_state_when_monitor_stays_off(screens, store, start):
 
 def test_restore_finds_monitor_on_new_bus(screens, store, start):
     ddc, _ = screens
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     set_ddc(ddc, bus=12)
     report = core.restore(store, start())
     assert report.errors == []
@@ -158,7 +168,7 @@ def test_restore_finds_monitor_on_new_bus(screens, store, start):
 def test_panel_write_failure_keeps_original(screens, store, start, monkeypatch):
     _, panel = screens
     monkeypatch.setenv("FAKE_BUSCTL_FAIL", "Call failed: Your session has no seat, refusing.")
-    report = core.dim(store, start())
+    report = core.dim(store, start(), LEVEL)
     assert report.errors == ["intel_backlight: Call failed: Your session has no seat, refusing."]
     assert store.load().screens[PANEL].original == 1982
     monkeypatch.delenv("FAKE_BUSCTL_FAIL")
@@ -170,15 +180,15 @@ def test_panel_write_failure_keeps_original(screens, store, start, monkeypatch):
 def test_superseded_command_does_nothing(screens, store):
     ddc, _ = screens
     core.restore(store, Start(BOOT, 10))
-    report = core.dim(store, Start(BOOT, 5))
+    report = core.dim(store, Start(BOOT, 5), LEVEL)
     assert report.superseded
     assert ddc.calls() == []
 
 
 def test_panel_only_without_ddcutil(fake_backlight, store, start):
-    report = core.dim(store, start())
+    report = core.dim(store, start(), LEVEL)
     assert report.errors == []
-    assert fake_backlight.brightness("intel_backlight") == 991
+    assert fake_backlight.brightness("intel_backlight") == 1953
 
 
 def test_no_screen_without_ddcutil(bin_dir, store, start, monkeypatch, tmp_path):
@@ -186,7 +196,7 @@ def test_no_screen_without_ddcutil(bin_dir, store, start, monkeypatch, tmp_path)
 
     monkeypatch.setattr(backlight, "SYSFS", tmp_path / "none")
     with pytest.raises(core.NoScreens, match="ddcutil is not installed"):
-        core.dim(store, start())
+        core.dim(store, start(), LEVEL)
 
 
 def test_no_screen_with_ddcutil(fake_ddcutil, store, start, monkeypatch, tmp_path):
@@ -197,16 +207,16 @@ def test_no_screen_with_ddcutil(fake_ddcutil, store, start, monkeypatch, tmp_pat
     state["displays"] = [d for d in state["displays"] if not d["valid"]]
     fake_ddcutil.write(**state)
     with pytest.raises(core.NoScreens, match="no monitor with DDC/CI"):
-        core.dim(store, start())
+        core.dim(store, start(), LEVEL)
 
 
 def test_status(screens, store, start):
     ddc, _ = screens
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     set_ddc(ddc, valid=False)  # e.g. switched off: not detected, not readable
     result, report = core.status(store)
     by_key = {s.key: s for s in result}
-    assert by_key[PANEL].current == 991
+    assert by_key[PANEL].current == 1953
     assert by_key[PANEL].saved == 1982
     assert by_key[PANEL].dimmed
     assert by_key[BENQ].current is None
@@ -217,7 +227,7 @@ def test_status(screens, store, start):
 
 def test_restore_when_already_back_by_hand(screens, store, start):
     ddc, _ = screens
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     set_ddc(ddc, brightness=80)
     report = core.restore(store, start())
     assert "BenQ EX240 (bus 11): already at 80" in report.lines
@@ -227,11 +237,11 @@ def test_restore_when_already_back_by_hand(screens, store, start):
 
 def test_restore_state_without_name(screens, store, start):
     # State files written before the name was saved
-    core.dim(store, start())
+    core.dim(store, start(), LEVEL)
     data = json.loads(store.path.read_text())
     for entry in data["screens"].values():
         del entry["name"]
     store.path.write_text(json.dumps(data))
     report = core.restore(store, start())
     assert "monitor (bus 11): 40 -> 80" in report.lines
-    assert "intel_backlight: 991 -> 1982" in report.lines
+    assert "intel_backlight: 1953 -> 1982" in report.lines

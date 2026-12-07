@@ -7,7 +7,7 @@ import logging
 import sys
 from dataclasses import asdict
 
-from lampyris import __version__, core, watch
+from lampyris import __version__, config, core
 from lampyris.state import Store, process_start
 from lampyris.watch import gnome
 
@@ -19,32 +19,23 @@ EXIT_NO_SCREEN = 3
 STATUS_SCHEMA = 1  # raised only on an incompatible change of `status --json`
 
 
-def _ratio(text: str) -> float:
-    try:
-        value = float(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
-    if not 0 < value < 1:
-        raise argparse.ArgumentTypeError(f"must be between 0 and 1 (exclusive): {text}")
-    return value
+def _argument(parse):
+    def convert(text: str):
+        try:
+            return parse(text)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(str(exc)) from None
+
+    return convert
 
 
-def _delay(text: str) -> int:
-    try:
-        value = int(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"not a whole number of seconds: {text!r}") from None
-    if value < 1:
-        raise argparse.ArgumentTypeError(f"must be at least 1: {text}")
-    return value
-
-
-def _add_ratio(parser: argparse.ArgumentParser) -> None:
+def _add_level(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--ratio",
-        type=_ratio,
-        default=core.RATIO,
-        help=f"fraction of the current brightness to keep (default: {core.RATIO})",
+        "--level",
+        type=_argument(config.parse_level),
+        metavar="PERCENT",
+        help="brightness while dimmed, %% of each screen's maximum "
+        f"(default: the settings file, else {config.LEVEL})",
     )
 
 
@@ -56,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"lampyris {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
-    _add_ratio(commands.add_parser("dim", help="lower the brightness of every screen"))
+    _add_level(commands.add_parser("dim", help="lower the brightness of every screen"))
     commands.add_parser("restore", help="bring back the brightness saved by dim")
     status = commands.add_parser("status", help="show every screen and its saved brightness")
     status.add_argument("--json", action="store_true", help="machine-readable output")
@@ -71,11 +62,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     watcher.add_argument(
         "--delay",
-        type=_delay,
-        default=watch.DELAY,
-        help=f"seconds of inactivity before dimming (default: {watch.DELAY})",
+        type=_argument(config.parse_delay),
+        metavar="SECONDS",
+        help="seconds of inactivity before dimming "
+        f"(default: the settings file, else {config.DELAY})",
     )
-    _add_ratio(watcher)
+    _add_level(watcher)
     return parser
 
 
@@ -109,8 +101,11 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
     if args.command == "watch":
         logging.getLogger().setLevel(logging.INFO)
+        settings = config.load()
+        delay = args.delay if args.delay is not None else settings.delay
         try:
-            return gnome.run(args.delay, args.ratio)
+            # Without --level each dim reads the file itself: a change applies at once
+            return gnome.run(delay, args.level)
         except gnome.GiMissing as exc:
             print(f"lampyris: {exc}", file=sys.stderr)
             return EXIT_ERROR
@@ -118,7 +113,8 @@ def main(argv: list[str] | None = None) -> int:
     store = Store()
     try:
         if args.command == "dim":
-            report = core.dim(store, process_start(), args.ratio)
+            level = args.level if args.level is not None else config.load().level
+            report = core.dim(store, process_start(), level)
         elif args.command == "restore":
             report = core.restore(store, process_start())
         else:

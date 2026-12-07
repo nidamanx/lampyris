@@ -13,7 +13,6 @@ from lampyris.state import Saved, Start, State, Store
 
 log = logging.getLogger(__name__)
 
-RATIO = 0.5
 MIN_PERCENT = 1  # never below 1 % of the maximum, never 0
 RETRY_PAUSES = (2, 4)  # seconds between restore attempts: a monitor waking from DPMS
 # does not answer DDC at once
@@ -73,23 +72,24 @@ def discover(report: Report, *, note_missing_ddcutil: bool = False) -> list[Scre
     return screens
 
 
-def dimmed_value(current: int, maximum: int, ratio: float) -> int:
+def dimmed_value(maximum: int, level: int) -> int:
+    """Brightness while dimmed: level % of the maximum, never below 1 % of it."""
     minimum = max(1, math.ceil(maximum * MIN_PERCENT / 100))
-    return min(current, max(round(current * ratio), minimum))
+    return max(round(maximum * level / 100), minimum)
 
 
-def dim(store: Store, start: Start, ratio: float = RATIO) -> Report:
+def dim(store: Store, start: Start, level: int) -> Report:
     report = Report()
     with store.transaction(start) as state:
         if state is None:
             report.superseded = True
             return report
         for screen in discover(report):
-            _dim_one(screen, state, ratio, report)
+            _dim_one(screen, state, level, report)
     return report
 
 
-def _dim_one(screen: Screen, state: State, ratio: float, report: Report) -> None:
+def _dim_one(screen: Screen, state: State, level: int, report: Report) -> None:
     try:
         current, maximum = screen.read()
     except ScreenError as exc:
@@ -103,9 +103,10 @@ def _dim_one(screen: Screen, state: State, ratio: float, report: Report) -> None
         return
     # No state, or a stale one (brightness changed by hand, crash): start afresh
     state.screens.pop(screen.key, None)
-    target = dimmed_value(current, maximum, ratio)
+    target = dimmed_value(maximum, level)
     if target >= current:
-        report.lines.append(f"{screen.name}: {current} is already at the minimum")
+        # Dimming never raises a screen the user keeps darker
+        report.lines.append(f"{screen.name}: {current} is not above the dim level {target}")
         return
     # Saved before writing: if the write half succeeds, restore still knows the original
     state.screens[screen.key] = Saved(

@@ -16,8 +16,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
-def state_home(tmp_path, monkeypatch):
+def state_home(tmp_path, monkeypatch, config_home):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg-state"))
+    # Level from the settings file: BenQ 80/100 -> 40, panel 1982/4882 -> 1953
+    config_home.mkdir(parents=True)
+    (config_home / "config.toml").write_text("level = 40\n")
     return tmp_path / "xdg-state" / "lampyris"
 
 
@@ -29,7 +32,7 @@ def test_version(capsys):
 
 
 @pytest.mark.parametrize(
-    "argv", [["--no-such-option"], ["dim", "--ratio", "1"], ["dim", "--ratio", "x"]]
+    "argv", [["--no-such-option"], ["dim", "--level", "0"], ["dim", "--level", "x"]]
 )
 def test_usage_errors(argv):
     with pytest.raises(SystemExit) as exc:
@@ -45,7 +48,7 @@ def test_no_command_is_usage_error(capsys):
 def test_dim_restore_status(fake_ddcutil, fake_backlight, state_home, capsys):
     assert main(["dim"]) == 0
     assert capsys.readouterr().out == (
-        "intel_backlight: 1982 -> 991\nBenQ EX240 (bus 11): 80 -> 40\n"
+        "intel_backlight: 1982 -> 1953\nBenQ EX240 (bus 11): 80 -> 40\n"
     )
 
     assert main(["status", "--json"]) == 0
@@ -73,9 +76,23 @@ def test_dim_restore_status(fake_ddcutil, fake_backlight, state_home, capsys):
     assert (state_home / "state.json").exists()
 
 
-def test_dim_ratio(fake_ddcutil, fake_backlight, state_home):
-    assert main(["dim", "--ratio", "0.25"]) == 0
+def test_dim_level_option_beats_the_settings_file(fake_ddcutil, fake_backlight, state_home):
+    assert main(["dim", "--level", "25%"]) == 0
+    assert fake_ddcutil.display(11)["brightness"] == 25
+
+
+def test_dim_default_level_without_settings_file(fake_ddcutil, fake_backlight, state_home):
+    (state_home.parent.parent / "xdg-config" / "lampyris" / "config.toml").unlink()
+    assert main(["dim"]) == 0
     assert fake_ddcutil.display(11)["brightness"] == 20
+    assert fake_backlight.brightness("intel_backlight") == 976
+
+
+def test_bad_settings_file_still_dims(fake_ddcutil, fake_backlight, state_home, caplog):
+    (state_home.parent.parent / "xdg-config" / "lampyris" / "config.toml").write_text("level = 0\n")
+    assert main(["dim"]) == 0
+    assert fake_ddcutil.display(11)["brightness"] == 20
+    assert "level: must be between 1 and 100" in caplog.text
 
 
 def test_partial_failure_is_exit_1(fake_ddcutil, fake_backlight, state_home, monkeypatch):
