@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Dims the screens when GNOME is idle. Install for the current user:
+#   cp lampyris-gnome.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now lampyris-gnome.service
+# Logs: journalctl --user -u lampyris-gnome.service
+
+[Unit]
+Description=Lampyris: dim the screens when GNOME is idle
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+ExecStart=%h/.local/bin/lampyris watch --backend gnome
+Restart=on-failure
+RestartSec=5
+# SIGTERM to the watcher only: it restores the brightness before exiting, and a dim or
+# restore already running is not cut short
+KillMode=mixed
+
+[Install]
+WantedBy=graphical-session.target
