@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Stand-in for busctl in the tests, placed on PATH as "busctl".
+
+Accepts only logind's SetBrightness call and writes the value into the fake sysfs
+tree named by FAKE_SYSFS. FAKE_BUSCTL_FAIL, if set, is printed to stderr and the
+call fails. Every call is appended to the file named by FAKE_BUSCTL_LOG.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+with Path(os.environ["FAKE_BUSCTL_LOG"]).open("a") as log:
+    log.write(json.dumps(args) + "\n")
+
+if failure := os.environ.get("FAKE_BUSCTL_FAIL"):
+    print(failure, file=sys.stderr)
+    sys.exit(1)
+
+expected = [
+    "call",
+    "org.freedesktop.login1",
+    "/org/freedesktop/login1/session/auto",
+    "org.freedesktop.login1.Session",
+    "SetBrightness",
+    "ssu",
+    "backlight",
+]
+if len(args) != len(expected) + 2 or args[: len(expected)] != expected:
+    print(f"fake busctl: unsupported arguments {args}", file=sys.stderr)
+    sys.exit(2)
+
+name, value = args[-2], args[-1]
+device = Path(os.environ["FAKE_SYSFS"]) / name
+if not device.is_dir():
+    print(f"fake busctl: no device {name}", file=sys.stderr)
+    sys.exit(1)
+(device / "brightness").write_text(f"{int(value)}\n")
