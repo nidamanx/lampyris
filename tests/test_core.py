@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import json
+
 import pytest
 
 from lampyris import core
@@ -106,7 +108,7 @@ def test_restore_leaves_manual_change(screens, store, start):
     set_ddc(ddc, brightness=70)  # e.g. with the monitor's own buttons
     report = core.restore(store, start())
     assert report.errors == []
-    assert "monitor (bus 11): changed by hand to 70, not restored to 80" in report.lines
+    assert "BenQ EX240 (bus 11): changed by hand to 70, not restored to 80" in report.lines
     assert ddc.display(11)["brightness"] == 70
     assert BENQ not in store.load().screens
 
@@ -211,3 +213,25 @@ def test_status(screens, store, start):
     assert by_key[BENQ].dimmed
     assert by_key[BENQ].error
     assert report.errors
+
+
+def test_restore_when_already_back_by_hand(screens, store, start):
+    ddc, _ = screens
+    core.dim(store, start())
+    set_ddc(ddc, brightness=80)
+    report = core.restore(store, start())
+    assert "BenQ EX240 (bus 11): already at 80" in report.lines
+    assert BENQ not in store.load().screens
+    assert ddc.calls()[-1][2] == "getvcp"  # nothing written
+
+
+def test_restore_state_without_name(screens, store, start):
+    # State files written before the name was saved
+    core.dim(store, start())
+    data = json.loads(store.path.read_text())
+    for entry in data["screens"].values():
+        del entry["name"]
+    store.path.write_text(json.dumps(data))
+    report = core.restore(store, start())
+    assert "monitor (bus 11): 40 -> 80" in report.lines
+    assert "intel_backlight: 991 -> 1982" in report.lines

@@ -98,6 +98,7 @@ def _dim_one(screen: Screen, state: State, ratio: float, report: Report) -> None
     saved = state.screens.get(screen.key)
     if saved is not None and current == saved.dimmed:
         saved.address = screen.address  # the bus may have changed since
+        saved.name = screen.name
         report.lines.append(f"{screen.name}: already dimmed to {current}")
         return
     # No state, or a stale one (brightness changed by hand, crash): start afresh
@@ -107,7 +108,9 @@ def _dim_one(screen: Screen, state: State, ratio: float, report: Report) -> None
         report.lines.append(f"{screen.name}: {current} is already at the minimum")
         return
     # Saved before writing: if the write half succeeds, restore still knows the original
-    state.screens[screen.key] = Saved(screen.backend, screen.address, current, target, maximum)
+    state.screens[screen.key] = Saved(
+        screen.backend, screen.address, current, target, maximum, name=screen.name
+    )
     try:
         screen.write(target)
     except ScreenError as exc:
@@ -130,8 +133,8 @@ def restore(store: Store, start: Start) -> Report:
 
 def _saved_screen(key: str, saved: Saved) -> Screen:
     if saved.backend == "ddc":
-        return Screen(key, "ddc", saved.address, f"monitor (bus {saved.address})")
-    return Screen(key, "backlight", saved.address, saved.address)
+        return Screen(key, "ddc", saved.address, saved.name or f"monitor (bus {saved.address})")
+    return Screen(key, "backlight", saved.address, saved.name or saved.address)
 
 
 def _relocate(screen: Screen) -> Screen:
@@ -154,6 +157,9 @@ def _restore_one(key: str, saved: Saved, report: Report) -> bool:
             current, _ = screen.read()
         except ScreenError:
             current = None  # e.g. waking from DPMS: write anyway
+        if current == saved.original:
+            report.lines.append(f"{screen.name}: already at {current}")
+            return True
         if current is not None and current != saved.dimmed:
             report.lines.append(
                 f"{screen.name}: changed by hand to {current}, not restored to {saved.original}"
@@ -167,7 +173,7 @@ def _restore_one(key: str, saved: Saved, report: Report) -> bool:
                 return False
             if attempt == 0 and saved.backend == "ddc":
                 screen = _relocate(screen)
-                saved.address = screen.address
+                saved.address, saved.name = screen.address, screen.name
             time.sleep(pauses[attempt])
             continue
         report.lines.append(f"{screen.name}: {saved.dimmed} -> {saved.original}")

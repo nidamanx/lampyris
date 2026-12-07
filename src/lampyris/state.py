@@ -41,6 +41,7 @@ class Saved:
     dimmed: int
     maximum: int
     time: str = field(default_factory=lambda: datetime.now(UTC).isoformat(timespec="seconds"))
+    name: str = ""  # for messages only; older state files lack it
 
 
 @dataclass
