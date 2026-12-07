@@ -6,6 +6,8 @@
 target-version = "py311"
 line-length = 100
 src = ["src", "tests"]
+# Test doubles without the .py extension
+extend-include = ["tests/fake_*"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

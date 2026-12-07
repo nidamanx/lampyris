@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Stand-in for ddcutil in the tests, placed on PATH as "ddcutil".
+
+Monitors live in the JSON file named by FAKE_DDCUTIL_STATE:
+  {"displays": [{"bus": 11, "connector": "card0-DP-3", "model": "...", "serial": "...",
+                 "valid": true, "brightness": 80, "max": 100, "fail": 0}],
+   "eacces": [21], "hang": false, "calls": []}
+"fail": the next N calls on that bus answer as a monitor in DPMS off.
+Every call is appended to "calls". Output formats copied from ddcutil 2.2.0.
+"""
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+path = Path(os.environ["FAKE_DDCUTIL_STATE"])
+state = json.loads(path.read_text())
+args = sys.argv[1:]
+state.setdefault("calls", []).append(args)
+
+
+def finish(code, out=""):
+    path.write_text(json.dumps(state))
+    sys.stdout.write(out)
+    sys.exit(code)
+
+
+if state.get("hang"):
+    path.write_text(json.dumps(state))
+    time.sleep(60)
+
+if args == ["detect"]:
+    for bus in state.get("eacces", []):
+        print(
+            f"Device /dev/i2c-{bus} is not readable and writable.  "
+            "Error = EACCES(13): Permission denied",
+            file=sys.stderr,
+        )
+    out = []
+    for n, d in enumerate((d for d in state["displays"] if d["valid"]), start=1):
+        out.append(f"Display {n}")
+        out.append(f"   I2C bus:  /dev/i2c-{d['bus']}")
+        out.append(f"   DRM connector:           {d['connector']}")
+        out.append("   EDID synopsis:")
+        out.append("      Mfg id:               XYZ - UNK")
+        out.append(f"      Model:                {d['model']}")
+        out.append(f"      Serial number:        {d['serial']}")
+        out.append("      Binary serial number: 0 (0x00000000)")
+        out.append("   VCP version:         2.2")
+        out.append("")
+    for d in (d for d in state["displays"] if not d["valid"]):
+        out.append("Invalid display")
+        out.append(f"   I2C bus:  /dev/i2c-{d['bus']}")
+        out.append(f"   DRM connector:           {d['connector']}")
+        out.append("   EDID synopsis:")
+        out.append("      Model:                ")
+        out.append("      Serial number:        ")
+        out.append("   This is a laptop display.  Laptop displays do not support DDC/CI.")
+        out.append("")
+    finish(0, "\n".join(out) + "\n")
+
+if len(args) >= 4 and args[0] == "--bus" and args[3] == "10":
+    bus = int(args[1])
+    display = next((d for d in state["displays"] if d["bus"] == bus), None)
+    if display is None:
+        print(f"Bus /dev/i2c-{bus} does not exist.", file=sys.stderr)
+        finish(1)
+    if not display["valid"]:
+        print("Error detecting VCP version using VCP feature xDF", file=sys.stderr)
+        finish(1, "VCP 10 ERR\n" if args[2] == "getvcp" else "")
+    if display.get("fail", 0) > 0:
+        display["fail"] -= 1
+        print(f"No monitor detected on bus /dev/i2c-{bus}", file=sys.stderr)
+        finish(1)
+    if args[2:] == ["getvcp", "10", "--brief"]:
+        finish(0, f"VCP 10 C {display['brightness']} {display['max']}\n")
+    if args[2] == "setvcp" and len(args) == 5:
+        display["brightness"] = int(args[4])
+        finish(0)
+
+print(f"fake ddcutil: unsupported arguments {args}", file=sys.stderr)
+finish(2)
