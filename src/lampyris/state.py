@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Saved brightness of dimmed screens, shared by every lampyris process.
+
+The state file survives a crash of the caller and a logout. Every command works
+inside one transaction: an exclusive lock, then load, change, atomic save.
+"""
+
+import fcntl
+import json
+import logging
+import os
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+SCHEMA = 1
+STATE_FILE = "state.json"
+LOCK_FILE = "state.lock"
+
+
+@dataclass(frozen=True)
+class Start:
+    """When a process was started: boot id plus clock ticks since that boot."""
+
+    boot_id: str
+    ticks: int
+
+
+@dataclass
+class Saved:
+    """One dimmed screen: what to restore and what we set."""
+
+    backend: str  # "ddc" or "backlight"
+    address: str  # i2c bus number or backlight device name, as last seen
+    original: int
+    dimmed: int
+    maximum: int
+    time: str = field(default_factory=lambda: datetime.now(UTC).isoformat(timespec="seconds"))
+
+
+@dataclass
+class State:
+    screens: dict[str, Saved] = field(default_factory=dict)
+    last: Start | None = None  # start of the last command applied
+
+
+def state_dir() -> Path:
+    # The XDG spec says to ignore relative paths
+    xdg = os.environ.get("XDG_STATE_HOME", "")
+    base = Path(xdg) if xdg and Path(xdg).is_absolute() else Path.home() / ".local" / "state"
+    return base / "lampyris"
+
+
+def parse_stat_starttime(stat: str) -> int:
+    # Field 2 (comm) is in parentheses and may contain spaces and ")": split at the last one.
+    # The rest starts at field 3; starttime is field 22.
+    rest = stat[stat.rindex(")") + 2 :].split()
+    return int(rest[22 - 3])
+
+
+def process_start() -> Start:
+    """Start of this process, set by the kernel at fork (not affected by Python startup)."""
+    boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    ticks = parse_stat_starttime(Path("/proc/self/stat").read_text())
+    return Start(boot_id, ticks)
+
+
+def is_superseded(start: Start, last: Start | None) -> bool:
+    """True if a command started after this one was already applied.
+
+    flock serializes commands but does not keep their arrival order: a dim and a
+    restore fired together must end as the later one says. Equal ticks (same clock
+    tick) are not superseded: then the lock order decides.
+    """
+    return last is not None and last.boot_id == start.boot_id and last.ticks > start.ticks
+
+
+def _decode(data: object) -> State:
+    if not isinstance(data, dict) or data.get("schema") != SCHEMA:
+        raise ValueError("unknown format")
+    screens = {key: Saved(**value) for key, value in data["screens"].items()}
+    for saved in screens.values():
+        for name in ("original", "dimmed", "maximum"):
+            if not isinstance(getattr(saved, name), int):
+                raise ValueError(f"{name} is not an integer")
+    last = Start(**data["last"]) if data.get("last") is not None else None
+    return State(screens, last)
+
+
+def _encode(state: State) -> dict:
+    return {
+        "schema": SCHEMA,
+        "last": asdict(state.last) if state.last else None,
+        "screens": {key: asdict(saved) for key, saved in state.screens.items()},
+    }
+
+
+class Store:
+    def __init__(self, directory: Path | None = None) -> None:
+        self.directory = directory or state_dir()
+        self.path = self.directory / STATE_FILE
+
+    def load(self) -> State:
+        try:
+            text = self.path.read_text()
+        except FileNotFoundError:
+            return State()
+        try:
+            return _decode(json.loads(text))
+        except (ValueError, KeyError, TypeError) as exc:
+            # Keep the damaged file for the user instead of overwriting it
+            aside = self.path.with_name(f"{STATE_FILE}.bad-{datetime.now(UTC):%Y%m%dT%H%M%S}")
+            self.path.replace(aside)
+            log.warning("state file unreadable (%s), moved to %s", exc, aside)
+            return State()
+
+    def save(self, state: State) -> None:
+        fd, tmp = tempfile.mkstemp(dir=self.directory, prefix=f".{STATE_FILE}.")
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(_encode(state), f, indent=2)
+                f.write("\n")
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, self.path)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+        dir_fd = os.open(self.directory, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+
+    @contextmanager
+    def transaction(self, start: Start) -> Iterator[State | None]:
+        """Lock, load and yield the state; save it on exit, even after an error.
+
+        Yields None when a later command was already applied: the caller must do
+        nothing. Saving after an error keeps the originals recorded before it.
+        """
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with open(self.directory / LOCK_FILE, "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            state = self.load()
+            if is_superseded(start, state.last):
+                yield None
+                return
+            try:
+                yield state
+            finally:
+                state.last = start
+                self.save(state)
