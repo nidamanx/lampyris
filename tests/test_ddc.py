@@ -69,6 +69,14 @@ def test_monitors_with_the_same_serial_are_told_apart_by_bus():
     assert keys == ["ddc:model:BenQ EX240:bus:11", "ddc:model:BenQ EX240:bus:12"]
 
 
+def test_invalid_display_with_the_same_serial_does_not_count():
+    text = DETECT.replace("FAKE00001", "0").replace(
+        "Serial number:        \n", "Serial number:        0\n"
+    )
+    monitor, panel = ddc.parse_detect(text)
+    assert (monitor.key, panel.valid) == ("ddc:serial:0", False)
+
+
 def test_parse_getvcp():
     assert ddc.parse_getvcp("VCP 10 C 80 100\n") == (80, 100)
 

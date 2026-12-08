@@ -93,7 +93,8 @@ def parse_detect(text: str) -> list[Display]:
             if field:
                 block.setdefault(field.group(1).strip(), field.group(2).strip())
     close()
-    serials = Counter(d.serial for d in displays if d.serial)
+    # Invalid displays (e.g. the laptop panel) are never driven: they do not count
+    serials = Counter(d.serial for d in displays if d.valid and d.serial)
     return [replace(d, shared_serial=serials[d.serial] > 1) for d in displays]
 
 
