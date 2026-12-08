@@ -137,12 +137,13 @@ seconds); otherwise the watcher writes a warning in its messages.
 Optional file `~/.config/lampyris/config.toml`:
 
 ```toml
-delay = 300   # seconds of inactivity before dimming
+delay = 300   # seconds of inactivity before dimming (1-86400)
 level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
 
-- `delay`: seconds of inactivity before dimming. The GNOME watcher uses it: after
-  changing it, run `systemctl --user restart io.github.nidamanx.Lampyris.service`.
+- `delay`: seconds of inactivity before dimming (1–86400, one day). The GNOME watcher
+  uses it: after changing it, run
+  `systemctl --user restart io.github.nidamanx.Lampyris.service`.
 - `level`: brightness while dimmed, in % of each screen's maximum (1–100). It applies
   from the next dim. A screen already darker than this level is left as it is.
 - The options `--level` and `--delay` take precedence over the file. A wrong value is

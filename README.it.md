@@ -139,12 +139,13 @@ il watcher scrive un avviso nei suoi messaggi.
 File facoltativo `~/.config/lampyris/config.toml`:
 
 ```toml
-delay = 300   # seconds of inactivity before dimming
+delay = 300   # seconds of inactivity before dimming (1-86400)
 level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
 
-- `delay`: secondi di inattività prima di abbassare. Lo usa il watcher di GNOME: dopo
-  averlo cambiato, esegui `systemctl --user restart io.github.nidamanx.Lampyris.service`.
+- `delay`: secondi di inattività prima di abbassare (1–86400, un giorno). Lo usa il
+  watcher di GNOME: dopo averlo cambiato, esegui
+  `systemctl --user restart io.github.nidamanx.Lampyris.service`.
 - `level`: luminosità durante l'abbassamento, in % del massimo di ogni schermo (1–100).
   Vale dal successivo abbassamento. Uno schermo già più scuro di questo livello resta
   com'è.

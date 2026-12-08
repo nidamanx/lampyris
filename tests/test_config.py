@@ -6,12 +6,12 @@ import pytest
 from lampyris import config
 
 
-@pytest.mark.parametrize("value", [300, 1])
+@pytest.mark.parametrize("value", [300, 1, 86400])
 def test_parse_delay(value):
     assert config.parse_delay(value) == value
 
 
-@pytest.mark.parametrize("value", [0, -1, 1.5, "300", "5m", True])
+@pytest.mark.parametrize("value", [0, -1, 86401, 10**20, 1.5, "300", "5m", True])
 def test_parse_delay_rejects(value):
     with pytest.raises(ValueError):
         config.parse_delay(value)

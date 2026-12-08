@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Optional settings file: $XDG_CONFIG_HOME/lampyris/config.toml.
 
-    delay = 300   # seconds of inactivity before dimming
+    delay = 300   # seconds of inactivity before dimming (1-86400)
     level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 
 A missing file means the defaults. A mistake in it is reported and replaced by the
@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 
 FILE = "config.toml"
 DELAY = 300  # seconds
+MAX_DELAY = 86400  # one day; far larger values overflow Mutter's idle watch
 LEVEL = 20  # percent of the maximum
 
 
@@ -38,11 +39,11 @@ def _is_whole(value: object) -> bool:
 
 
 def parse_delay(value: object) -> int:
-    """Whole seconds, at least 1."""
+    """Whole seconds, 1 to one day."""
     if not _is_whole(value):
         raise ValueError(f"not a whole number of seconds: {value!r} (e.g. 300)")
-    if value < 1:
-        raise ValueError(f"must be at least 1 second: {value!r}")
+    if not 1 <= value <= MAX_DELAY:
+        raise ValueError(f"must be between 1 and {MAX_DELAY} seconds: {value!r}")
     return value
 
 
