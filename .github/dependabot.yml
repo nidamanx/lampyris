@@ -20,3 +20,6 @@ updates:
       dev-tools:
         patterns:
           - "*"
+    ignore:
+      # Kept at the version packaged in Debian stable, used for development
+      - dependency-name: pytest
