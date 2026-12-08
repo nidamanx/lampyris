@@ -32,6 +32,8 @@ Useful details to include:
 - State or configuration files created by Lampyris that other users can read
   or write, and files written outside the user's own directories.
 - Any request for elevated privileges (Lampyris runs as the desktop user).
+- Release integrity: a release whose checksum or build provenance attestation
+  does not match what the README says.
 
 ## What is out of scope
 

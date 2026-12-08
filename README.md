@@ -31,6 +31,7 @@ DDC/CI. Lampyris dims every connected screen, external and built-in, in the same
 - [Installation](#installation)
   - [Updating](#updating)
   - [Uninstalling](#uninstalling)
+  - [Verifying](#verifying)
 - [Usage](#usage)
 - [GNOME](#gnome)
 - [X11: XFCE, i3 and others](#x11-xfce-i3-and-others)
@@ -57,9 +58,10 @@ DDC/CI. Lampyris dims every connected screen, external and built-in, in the same
 - Two settings, changed with `lampyris config`: the brightness while dimmed (default:
   20 % of each screen's maximum) and the inactivity before dimming (default: 300
   seconds).
-- The original brightness is saved to a file. The GNOME watcher restores it when it
-  stops, and, after a crash, as soon as it starts again. A brightness changed by hand
-  while dimmed is left as it is.
+- The original brightness is saved to a file. The GNOME watcher, `lampyris-xss-lock`
+  and `lampyris-swayidle` restore it when they stop and, after a crash or a session
+  ended while dimmed, as soon as they start again. A brightness changed by hand while
+  dimmed is left as it is.
 - No internet access and no data collected; root is not needed.
 
 ## Requirements
@@ -88,8 +90,8 @@ needed only for the system packages.
 
    For example `GNOME wayland` or `XFCE x11`.
 
-2. Install the packages it needs, with `git` to download Lampyris and `ddcutil` for
-   external monitors:
+2. Install the packages it needs, with `ddcutil` for external monitors and `curl` (to
+   download a release) or `git`:
 
    | Desktop | Packages (Debian) | Install option |
    |---|---|---|
@@ -100,31 +102,51 @@ needed only for the system packages.
    For example, on XFCE:
 
    ```bash
-   sudo apt install git ddcutil xss-lock x11-xserver-utils
+   sudo apt install curl ddcutil xss-lock x11-xserver-utils
    ```
 
    After installing `ddcutil`, restart the computer, so that the `i2c-dev` module is
    loaded and your user can access the monitors. Check with `ddcutil detect`.
 
-3. Download Lampyris and install it with the option of your desktop:
+3. Download Lampyris, in one of two ways.
+
+   From a release: a tested version, with files you can verify (see Verifying). Set
+   `v` to the latest version on the
+   [Releases](https://github.com/nidamanx/lampyris/releases) page:
+
+   ```bash
+   v=1.0.0
+   curl -fLO https://github.com/nidamanx/lampyris/releases/download/v$v/lampyris-$v.tar.gz
+   curl -fLO https://github.com/nidamanx/lampyris/releases/download/v$v/SHA256SUMS
+   sha256sum -c SHA256SUMS
+   tar -xzf lampyris-$v.tar.gz
+   cd lampyris-$v
+   ```
+
+   From git: the latest code of the main branch, which changes with every commit:
 
    ```bash
    git clone https://github.com/nidamanx/lampyris.git
    cd lampyris
+   ```
+
+4. Install it with the option of your desktop:
+
+   ```bash
    scripts/install.sh --xss-lock    # or --gnome, or --swayidle
    ```
 
-   Keep this directory: it is used to update and to uninstall. The code goes to
-   `~/.local/lib/lampyris/`, and `~/.local/bin/lampyris` is a short launcher that runs
-   it.
+   Keep this directory: it is used to uninstall, and with git to update. The code goes
+   to `~/.local/lib/lampyris/`, and `~/.local/bin/lampyris` is a short launcher that
+   runs it.
 
-4. Finish for your desktop:
+5. Finish for your desktop:
    - GNOME: the service is already running; turn off GNOME's own dimming (see GNOME).
    - X11: log out and in; `lampyris-xss-lock` then starts at every login (see X11).
    - Wayland: add `lampyris-swayidle` to the compositor's startup configuration, then
      log out and in (see Wayland).
 
-5. Check with `lampyris --version`. If the command is not found, `~/.local/bin` is not
+6. Check with `lampyris --version`. If the command is not found, `~/.local/bin` is not
    in your `PATH` yet: on Debian it is added at login when the directory exists, so log
    out and in once.
 
@@ -133,14 +155,17 @@ program of your own that detects inactivity (see Supported environments).
 
 ### Updating
 
-In the directory cloned at installation:
+From a release: download and extract the new version as in step 3, then in its
+directory run `scripts/install.sh`. The directory of the previous version can then be
+deleted.
+
+From git: in the directory cloned at installation (clone it again if it is gone):
 
 ```bash
 git pull
 scripts/install.sh
 ```
 
-If that directory is gone, clone it again as in step 3 and run `scripts/install.sh`.
 The option is not needed: the installation is replaced, and the GNOME service,
 `lampyris-xss-lock` or `lampyris-swayidle` installed before are updated; settings and
 saved state are kept. The GNOME service is restarted at once; `lampyris-xss-lock` and
@@ -148,7 +173,7 @@ saved state are kept. The GNOME service is restarted at once; `lampyris-xss-lock
 
 ### Uninstalling
 
-1. In the directory cloned at installation (clone it again if it is gone):
+1. In the directory of a release or of the clone (download it again if it is gone):
 
    ```bash
    scripts/install.sh -u
@@ -171,7 +196,21 @@ saved state are kept. The GNOME service is restarted at once; `lampyris-xss-lock
    gsettings reset org.gnome.settings-daemon.plugins.power idle-dim
    ```
 
-5. Delete the cloned directory.
+5. Delete the directory of the release or of the clone, and the downloaded files.
+
+### Verifying
+
+Every release is built by GitHub Actions from the tagged source code, with the
+`lampyris-X.Y.Z.tar.gz` file and its SHA-256 checksum in `SHA256SUMS`.
+
+- `sha256sum -c SHA256SUMS` (step 3) checks that the download is complete and equal to
+  the published file. The checksum is also in the notes of each release.
+- The build provenance attestation shows that the file was built by this repository's
+  Release workflow. It needs the GitHub CLI 2.49 or newer, signed in (`gh auth login`):
+
+  ```bash
+  gh attestation verify lampyris-$v.tar.gz --repo nidamanx/lampyris
+  ```
 
 ## Usage
 

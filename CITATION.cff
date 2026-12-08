@@ -14,6 +14,8 @@ authors:
 repository-code: "https://github.com/nidamanx/lampyris"
 url: "https://github.com/nidamanx/lampyris"
 license: AGPL-3.0-or-later
+version: "1.0.0"
+date-released: "2026-12-08"
 keywords:
   - linux
   - ddc-ci

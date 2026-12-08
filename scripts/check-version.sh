@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Fails if a file disagrees with __version__ in src/lampyris/__init__.py.
+# The download example of both READMEs (v=X.Y.Z) must name it too.
 # Before the first release CHANGELOG.md has no released section and CITATION.cff no
 # version: those checks start with the first release.
 set -euo pipefail
@@ -12,8 +13,9 @@ Usage: scripts/check-version.sh [-h] [--release]
   --release  also require a released section "## [version] - YYYY-MM-DD" in
              CHANGELOG.md and the same version and date in CITATION.cff
 
-Checks that __version__ is X.Y.Z and, when present, the latest released section of
-CHANGELOG.md, version and date-released in CITATION.cff.
+Checks that __version__ is X.Y.Z, that README.md and README.it.md download it
+(v=X.Y.Z) and, when present, the latest released section of CHANGELOG.md, version
+and date-released in CITATION.cff.
 USAGE
 }
 
@@ -26,7 +28,7 @@ for arg in "$@"; do
   esac
 done
 cd "$(dirname "$0")/.."
-for file in src/lampyris/__init__.py CHANGELOG.md CITATION.cff; do
+for file in src/lampyris/__init__.py README.md README.it.md CHANGELOG.md CITATION.cff; do
   [[ -f $file ]] || { echo "::error file=$file::missing"; exit 1; }
 done
 
@@ -44,6 +46,11 @@ expect() {  # file, what, found, wanted
     fail=1
   fi
 }
+
+for readme in README.md README.it.md; do
+  shown=$(sed -n 's/^ *v=\([^ ]*\)$/\1/p' "$readme" | head -n 1)
+  expect "$readme" "download version (v=)" "$shown" "$ver"
+done
 
 released=$(grep -m1 -E '^## \[[0-9]' CHANGELOG.md || true)
 date=""

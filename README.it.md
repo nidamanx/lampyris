@@ -33,6 +33,7 @@ gli schermi collegati, esterni e integrati.
 - [Installazione](#installazione)
   - [Aggiornamento](#aggiornamento)
   - [Disinstallazione](#disinstallazione)
+  - [Verifica](#verifica)
 - [Uso](#uso)
 - [GNOME](#gnome)
 - [X11: XFCE, i3 e altri](#x11-xfce-i3-e-altri)
@@ -60,9 +61,10 @@ gli schermi collegati, esterni e integrati.
 - Due impostazioni, da cambiare con `lampyris config`: la luminosità durante
   l'abbassamento (predefinita: 20 % del massimo di ogni schermo) e l'inattività prima di
   abbassare (predefinita: 300 secondi).
-- La luminosità originale viene salvata in un file. Il watcher di GNOME la ripristina
-  quando si ferma e, dopo un crash, appena riparte. Una luminosità cambiata a mano
-  durante l'abbassamento resta com'è.
+- La luminosità originale viene salvata in un file. Il watcher di GNOME,
+  `lampyris-xss-lock` e `lampyris-swayidle` la ripristinano quando si fermano e, dopo un
+  crash o una sessione finita con gli schermi abbassati, appena ripartono. Una luminosità
+  cambiata a mano durante l'abbassamento resta com'è.
 - Nessun accesso a internet e nessun dato raccolto; non serve l'utente root.
 
 ## Requisiti
@@ -91,8 +93,8 @@ l'utente root serve solo per i pacchetti di sistema.
 
    Per esempio `GNOME wayland` oppure `XFCE x11`.
 
-2. Installa i pacchetti che servono, con `git` per scaricare Lampyris e `ddcutil` per i
-   monitor esterni:
+2. Installa i pacchetti che servono, con `ddcutil` per i monitor esterni e `curl` (per
+   scaricare una release) oppure `git`:
 
    | Ambiente | Pacchetti (Debian) | Opzione di installazione |
    |---|---|---|
@@ -103,32 +105,52 @@ l'utente root serve solo per i pacchetti di sistema.
    Per esempio, su XFCE:
 
    ```bash
-   sudo apt install git ddcutil xss-lock x11-xserver-utils
+   sudo apt install curl ddcutil xss-lock x11-xserver-utils
    ```
 
    Dopo aver installato `ddcutil`, riavvia il computer, così il modulo `i2c-dev` viene
    caricato e il tuo utente può accedere ai monitor. Verifica con `ddcutil detect`.
 
-3. Scarica Lampyris e installalo con l'opzione del tuo ambiente:
+3. Scarica Lampyris, in uno dei due modi.
+
+   Da una release: una versione provata, con file che puoi verificare (vedi Verifica).
+   Imposta `v` all'ultima versione della pagina
+   [Releases](https://github.com/nidamanx/lampyris/releases):
+
+   ```bash
+   v=1.0.0
+   curl -fLO https://github.com/nidamanx/lampyris/releases/download/v$v/lampyris-$v.tar.gz
+   curl -fLO https://github.com/nidamanx/lampyris/releases/download/v$v/SHA256SUMS
+   sha256sum -c SHA256SUMS
+   tar -xzf lampyris-$v.tar.gz
+   cd lampyris-$v
+   ```
+
+   Da git: il codice più recente del ramo principale, che cambia a ogni commit:
 
    ```bash
    git clone https://github.com/nidamanx/lampyris.git
    cd lampyris
+   ```
+
+4. Installalo con l'opzione del tuo ambiente:
+
+   ```bash
    scripts/install.sh --xss-lock    # oppure --gnome, oppure --swayidle
    ```
 
-   Tieni questa cartella: serve per aggiornare e per disinstallare. Il codice va in
-   `~/.local/lib/lampyris/` e `~/.local/bin/lampyris` è un breve programma di avvio che
-   lo esegue.
+   Tieni questa cartella: serve per disinstallare, e con git per aggiornare. Il codice
+   va in `~/.local/lib/lampyris/` e `~/.local/bin/lampyris` è un breve programma di
+   avvio che lo esegue.
 
-4. Completa per il tuo ambiente:
+5. Completa per il tuo ambiente:
    - GNOME: il servizio è già in esecuzione; disattiva l'attenuazione di GNOME (vedi
      GNOME).
    - X11: esci e rientra; da allora `lampyris-xss-lock` parte a ogni accesso (vedi X11).
    - Wayland: aggiungi `lampyris-swayidle` alla configurazione di avvio del compositor,
      poi esci e rientra (vedi Wayland).
 
-5. Verifica con `lampyris --version`. Se il comando non viene trovato, `~/.local/bin`
+6. Verifica con `lampyris --version`. Se il comando non viene trovato, `~/.local/bin`
    non è ancora nel tuo `PATH`: su Debian viene aggiunto all'accesso se la cartella
    esiste, quindi esci e rientra una volta.
 
@@ -137,23 +159,27 @@ programma che rileva l'inattività (vedi Ambienti supportati).
 
 ### Aggiornamento
 
-Nella cartella clonata durante l'installazione:
+Da una release: scarica ed estrai la nuova versione come al passo 3, poi nella sua
+cartella esegui `scripts/install.sh`. La cartella della versione precedente si può
+poi cancellare.
+
+Da git: nella cartella clonata durante l'installazione (clonala di nuovo se non c'è
+più):
 
 ```bash
 git pull
 scripts/install.sh
 ```
 
-Se quella cartella non c'è più, clonala di nuovo come al passo 3 ed esegui
-`scripts/install.sh`. L'opzione non serve: l'installazione viene sostituita, e il
-servizio per GNOME, `lampyris-xss-lock` o `lampyris-swayidle` installati in precedenza
-vengono aggiornati; impostazioni e stato salvato restano. Il servizio per GNOME viene
-riavviato subito; `lampyris-xss-lock` e `lampyris-swayidle` usano la nuova versione dal
-successivo accesso.
+L'opzione non serve: l'installazione viene sostituita, e il servizio per GNOME,
+`lampyris-xss-lock` o `lampyris-swayidle` installati in precedenza vengono aggiornati;
+impostazioni e stato salvato restano. Il servizio per GNOME viene riavviato subito;
+`lampyris-xss-lock` e `lampyris-swayidle` usano la nuova versione dal successivo
+accesso.
 
 ### Disinstallazione
 
-1. Nella cartella clonata durante l'installazione (clonala di nuovo se non c'è più):
+1. Nella cartella di una release o del clone (scaricala di nuovo se non c'è più):
 
    ```bash
    scripts/install.sh -u
@@ -176,7 +202,22 @@ successivo accesso.
    gsettings reset org.gnome.settings-daemon.plugins.power idle-dim
    ```
 
-5. Cancella la cartella clonata.
+5. Cancella la cartella della release o del clone, e i file scaricati.
+
+### Verifica
+
+Ogni release viene compilata da GitHub Actions dal codice sorgente del tag, con il file
+`lampyris-X.Y.Z.tar.gz` e il suo checksum SHA-256 in `SHA256SUMS`.
+
+- `sha256sum -c SHA256SUMS` (passo 3) controlla che il download sia completo e uguale
+  al file pubblicato. Il checksum è anche nelle note di ogni release.
+- L'attestazione di provenienza mostra che il file è stato creato dal workflow Release
+  di questo repository. Serve la GitHub CLI 2.49 o successiva, con accesso effettuato
+  (`gh auth login`):
+
+  ```bash
+  gh attestation verify lampyris-$v.tar.gz --repo nidamanx/lampyris
+  ```
 
 ## Uso
 
