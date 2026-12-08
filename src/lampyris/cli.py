@@ -151,8 +151,8 @@ def _config(args: argparse.Namespace) -> int:
         sys.stdout.flush()
         print(
             "lampyris: delay is read when idle watching starts: on GNOME "
-            f"systemctl --user restart {gnome.SERVICE}; with lampyris-xss-lock "
-            "at the next login",
+            f"systemctl --user restart {gnome.SERVICE}; with lampyris-xss-lock or "
+            "lampyris-swayidle at the next login",
             file=sys.stderr,
         )
     return EXIT_OK

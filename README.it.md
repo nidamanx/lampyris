@@ -35,7 +35,8 @@ gli schermi collegati, esterni e integrati.
 - Su GNOME rileva da solo l'inattività e rispetta i programmi che la bloccano: niente
   abbassamento mentre è in riproduzione un video.
 - Sugli ambienti X11 (XFCE, i3, Openbox e molti altri) `lampyris-xss-lock` rileva
-  l'inattività tramite `xss-lock`.
+  l'inattività tramite `xss-lock`; sui compositor Wayland (sway, labwc, Hyprland e molti
+  altri) lo fa `lampyris-swayidle` tramite `swayidle`.
 - Due impostazioni, da cambiare con `lampyris config`: la luminosità durante
   l'abbassamento (predefinita: 20 % del massimo di ogni schermo) e l'inattività prima di
   abbassare (predefinita: 300 secondi).
@@ -55,6 +56,7 @@ gli schermi collegati, esterni e integrati.
 - Per il watcher di GNOME: i binding Python di GObject (`python3-gi` su Debian).
 - Per gli ambienti X11: `xss-lock` e `xset` (`xss-lock` e `x11-xserver-utils` su
   Debian).
+- Per i compositor Wayland diversi da GNOME: `swayidle`.
 
 ## Installazione
 
@@ -81,7 +83,9 @@ non serve l'utente root.
 
    Su GNOME usa invece `scripts/install.sh --gnome`: installa anche il servizio
    descritto sotto e lo avvia. Sugli ambienti X11 usa `scripts/install.sh --xss-lock`:
-   installa anche `lampyris-xss-lock`, descritto sotto, avviato a ogni accesso.
+   installa anche `lampyris-xss-lock`, descritto sotto, avviato a ogni accesso. Sui
+   compositor Wayland usa `scripts/install.sh --swayidle`: installa anche
+   `lampyris-swayidle`, descritto sotto.
 
    Il codice va in `~/.local/lib/lampyris/` e `~/.local/bin/lampyris` è un breve
    programma di avvio che lo esegue.
@@ -91,11 +95,12 @@ non serve l'utente root.
 
 Per aggiornare: esegui `git pull` nella cartella clonata, poi di nuovo
 `scripts/install.sh`. Sostituisce l'installazione, riavvia il servizio per GNOME, se è
-in esecuzione, e aggiorna `lampyris-xss-lock`, se è installato.
+in esecuzione, e aggiorna `lampyris-xss-lock` e `lampyris-swayidle`, se sono installati.
 
 Per disinstallare: esegui `scripts/install.sh -u` (ferma e toglie anche il servizio per
-GNOME, e toglie `lampyris-xss-lock` con la sua voce di avvio automatico), poi cancella `~/.config/lampyris/` e `~/.local/state/lampyris/`. Su GNOME, se
-avevi disattivato l'attenuazione di GNOME (vedi sotto), riattivala con
+GNOME, e toglie `lampyris-xss-lock` con la sua voce di avvio automatico e
+`lampyris-swayidle`), poi cancella `~/.config/lampyris/` e `~/.local/state/lampyris/`.
+Su GNOME, se avevi disattivato l'attenuazione di GNOME (vedi sotto), riattivala con
 `gsettings reset org.gnome.settings-daemon.plugins.power idle-dim`.
 
 ## Uso
@@ -192,6 +197,42 @@ I suoi messaggi vanno dove la sessione scrive gli errori dei programmi, spesso
 - Qui `delay` può valere al massimo 32767 secondi, il timeout più lungo del salvaschermo
   di X.
 
+## Wayland: sway, labwc, Hyprland e altri
+
+Non ancora provato dall'autore su un desktop reale: le segnalazioni, nelle issue di
+questo repository, sono benvenute, sia che funzioni sia che no.
+
+`lampyris-swayidle` esegue un proprio `swayidle`, che segue l'inattività del compositor
+(il protocollo `ext-idle-notify`): dopo `delay` secondi senza attività esegue
+`lampyris dim`, e `lampyris restore` alla prima attività e quando si ferma. Esegue anche
+`lampyris restore` all'avvio, nel caso la sessione precedente sia finita con gli schermi
+abbassati. Non legge il file di configurazione di `swayidle`: uno `swayidle` che usi già,
+per il blocco dello schermo o per spegnere gli schermi, continua a funzionare come prima.
+
+`scripts/install.sh --swayidle` lo installa in `~/.local/bin/`. Avvialo dalla
+configurazione di avvio del compositor; per sway, aggiungi a `~/.config/sway/config`:
+
+```
+exec ~/.local/bin/lampyris-swayidle
+```
+
+- Mentre un programma chiede al compositor di non considerare inattiva la sessione (il
+  protocollo Wayland idle-inhibit; in sway anche il comando `inhibit_idle`) non viene
+  abbassato niente.
+- Con `hypridle` al posto di `swayidle`, aggiungi un listener a `hypridle.conf`, con il
+  percorso completo del programma di avvio, ed esegui `lampyris restore` una volta
+  all'accesso:
+
+  ```ini
+  listener {
+      timeout = 300
+      on-timeout = /home/user/.local/bin/lampyris dim
+      on-resume = /home/user/.local/bin/lampyris restore
+  }
+  ```
+
+  Il tempo si imposta allora lì, non con `delay`.
+
 ## Impostazioni
 
 Due impostazioni, da cambiare con `lampyris config`:
@@ -199,7 +240,7 @@ Due impostazioni, da cambiare con `lampyris config`:
 ```console
 $ lampyris config --delay 120 --level 30
 saved to /home/user/.config/lampyris/config.toml: dim to 30 % after 120 s (2 min) of inactivity
-lampyris: delay is read when idle watching starts: on GNOME systemctl --user restart io.github.nidamanx.Lampyris.service; with lampyris-xss-lock at the next login
+lampyris: delay is read when idle watching starts: on GNOME systemctl --user restart io.github.nidamanx.Lampyris.service; with lampyris-xss-lock or lampyris-swayidle at the next login
 ```
 
 Senza opzioni mostra i valori attuali (`--json` per gli script). Scrive il file
@@ -213,9 +254,9 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
 
 - `delay`: secondi di inattività prima di abbassare (1–86400, un giorno). Il watcher di
-  GNOME e `lampyris-xss-lock` lo leggono all'avvio: dopo averlo cambiato, esegui
-  `systemctl --user restart io.github.nidamanx.Lampyris.service` su GNOME, oppure esci e
-  rientra con `lampyris-xss-lock`.
+  GNOME, `lampyris-xss-lock` e `lampyris-swayidle` lo leggono all'avvio: dopo averlo
+  cambiato, esegui `systemctl --user restart io.github.nidamanx.Lampyris.service` su
+  GNOME, oppure esci e rientra con gli altri.
 - `level`: luminosità durante l'abbassamento, in % del massimo di ogni schermo (1–100).
   Vale dal successivo abbassamento. Uno schermo già più scuro di questo livello resta
   com'è.
@@ -228,7 +269,8 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 |---|---|---|
 | GNOME 48 su Wayland | integrato in Lampyris (`lampyris watch --backend gnome`) | Debian 13 |
 
-Ambienti X11 con `lampyris-xss-lock`: non ancora provati (vedi X11).
+Ambienti X11 con `lampyris-xss-lock` e compositor Wayland con `lampyris-swayidle`: non
+ancora provati (vedi X11 e Wayland).
 
 Negli altri ambienti, qualunque programma che esegue un comando dopo un tempo senza
 attività e un altro alla ripresa dell'attività può eseguire `lampyris dim` e
@@ -237,12 +279,13 @@ programma.
 
 ## Limiti noti
 
-- Provato solo su GNOME 48 su Wayland, con Debian 13; `lampyris-xss-lock` non ancora
-  provato.
+- Provato solo su GNOME 48 su Wayland, con Debian 13; `lampyris-xss-lock` e
+  `lampyris-swayidle` non ancora provati.
 - Un monitor senza DDC/CI, o con DDC/CI spento nel suo menu, non viene abbassato:
   Lampyris cambia la luminosità hardware e non mette mai un filtro sull'immagine.
-- Dopo aver cambiato `delay` bisogna riavviare il watcher di GNOME, e
-  `lampyris-xss-lock` lo legge al successivo accesso (vedi Impostazioni).
+- Dopo aver cambiato `delay` bisogna riavviare il watcher di GNOME;
+  `lampyris-xss-lock` e `lampyris-swayidle` lo leggono al successivo accesso (vedi
+  Impostazioni).
 - `ddcutil` può scrivere nel journal righe come `Device /dev/i2c-21 lacks R/W permissions`
   per bus che non sono monitor: sono innocue.
 
