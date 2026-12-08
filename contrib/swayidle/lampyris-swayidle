@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Dims the screens when a Wayland session is idle, through swayidle: lampyris dim after
+# the delay set in Lampyris, lampyris restore on activity.
+set -euo pipefail
+
+usage() {
+  cat <<USAGE
+Usage: lampyris-swayidle [-h]
+
+Runs swayidle in the foreground: after the delay set in Lampyris without activity
+the screens are dimmed, and restored at the first activity or when swayidle stops.
+Starts with lampyris restore, in case a previous session ended while dimmed. Needs
+a Wayland compositor with the ext-idle-notify protocol (sway, labwc, Hyprland and
+many others) and swayidle. The user's swayidle configuration file is not read.
+USAGE
+}
+
+error() {
+  echo "lampyris-swayidle: error: $*" >&2
+  exit 1
+}
+
+case ${1-} in
+  -h | --help) usage; exit 0 ;;
+  "") ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# Installed next to the lampyris launcher, which may not be on the session's PATH
+lampyris=${self%/*}/lampyris
+[[ -x $lampyris ]] || lampyris=$(command -v lampyris) || error "lampyris not found"
+
+# Single quotes for sh -c, which runs swayidle's commands
+quote() {
+  local s=${1//\'/\'\\\'\'}
+  printf "'%s'" "$s"
+}
+
+[[ -n ${WAYLAND_DISPLAY-} ]] || error "no Wayland display (WAYLAND_DISPLAY is not set)"
+command -v swayidle >/dev/null \
+  || error "swayidle not found (Debian, Ubuntu: sudo apt install swayidle)"
+
+delay=$("$lampyris" config --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["delay"])')
+
+"$lampyris" restore || true
+# -C /dev/null: the user's own swayidle configuration (screen locker, screens off) is
+# already run by their swayidle; reading it here would run it twice
+exec swayidle -C /dev/null \
+  timeout "$delay" "$(quote "$lampyris") dim" \
+  resume "$(quote "$lampyris") restore"

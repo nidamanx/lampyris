@@ -26,24 +26,24 @@ def adapter(tmp_path):
     directory.mkdir()
     script = directory / "lampyris-xss-lock"
     shutil.copy(SCRIPT, script)
-    (directory / "lampyris").symlink_to(TESTS / "fake_xss_lock")
+    (directory / "lampyris").symlink_to(TESTS / "fake_idle_tools")
     fakes = tmp_path / "fakes"
     fakes.mkdir()
     for name in ("bash", "cat", "readlink", "sleep", "python3"):
         (fakes / name).symlink_to(shutil.which(name))
     for name in ("xset", "xss-lock"):
-        (fakes / name).symlink_to(TESTS / "fake_xss_lock")
+        (fakes / name).symlink_to(TESTS / "fake_idle_tools")
     env = {
         "PATH": str(fakes),
         "DISPLAY": ":0",
         "XDG_SESSION_TYPE": "x11",
-        "FAKE_XSS_LOG": str(tmp_path / "calls.log"),
+        "FAKE_IDLE_LOG": str(tmp_path / "calls.log"),
     }
     return script, env, fakes
 
 
 def calls(env):
-    log = Path(env["FAKE_XSS_LOG"])
+    log = Path(env["FAKE_IDLE_LOG"])
     if not log.exists():
         return []
     return [json.loads(line) for line in log.read_text().splitlines()]
