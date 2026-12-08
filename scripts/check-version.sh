@@ -5,20 +5,30 @@
 # version: those checks start with the first release.
 set -euo pipefail
 
-if [[ ${1:-} == -h ]]; then
+usage() {
   cat <<'USAGE'
 Usage: scripts/check-version.sh [-h] [--release]
 
   --release  also require a released section "## [version] - YYYY-MM-DD" in
              CHANGELOG.md and the same version and date in CITATION.cff
 
-Run from the repository root. Checks that __version__ is X.Y.Z and, when present,
-the latest released section of CHANGELOG.md, version and date-released in CITATION.cff.
+Checks that __version__ is X.Y.Z and, when present, the latest released section of
+CHANGELOG.md, version and date-released in CITATION.cff.
 USAGE
-  exit 0
-fi
+}
+
 release=0
-[[ ${1:-} == --release ]] && release=1
+for arg in "$@"; do
+  case $arg in
+    -h | --help) usage; exit 0 ;;
+    --release) release=1 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+cd "$(dirname "$0")/.."
+for file in src/lampyris/__init__.py CHANGELOG.md CITATION.cff; do
+  [[ -f $file ]] || { echo "::error file=$file::missing"; exit 1; }
+done
 
 src=src/lampyris/__init__.py
 ver=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$src")
