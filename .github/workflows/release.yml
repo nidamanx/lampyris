@@ -1,9 +1,11 @@
 # Publishes a release of the __version__ in src/lampyris/__init__.py.
 # Started by hand only, on main: Actions > Release > Run workflow. It creates the tag
 # v<version> itself (the tag ruleset forbids moving or deleting it afterwards).
-# Two jobs:
-#  - "build" checks the version, runs the tests and builds the release files with a
-#    read-only token;
+# Three jobs:
+#  - "build" checks the version and runs the lint and the tests, with tools installed
+#    from PyPI and a read-only token;
+#  - "package" builds the release files with git only, so that nothing installed for
+#    the tests can touch them;
 #  - "publish" never runs the project's code or tests: it attests the build provenance
 #    and creates the release and its tag.
 name: Release
@@ -45,6 +47,13 @@ jobs:
           scripts/check-version.sh --release
           version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/lampyris/__init__.py)
           tag="v$version"
+          # The release date written in CHANGELOG.md and CITATION.cff is today's
+          released=$(grep -F -m1 "## [$version] - " CHANGELOG.md | sed 's/.* - //')
+          today=$(date -u +%F)
+          if [[ $released != "$today" ]]; then
+            echo "::error::CHANGELOG.md dates $version $released, today is $today (UTC): update the date in CHANGELOG.md and CITATION.cff"
+            exit 1
+          fi
           # Only a "not found" lets the release go on: any other answer is an error
           if out=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" 2>&1); then
             echo "::error::Tag $tag already exists. Increase __version__ first."
@@ -71,6 +80,16 @@ jobs:
           "$RUNNER_TEMP/venv/bin/ruff" format --check .
           "$RUNNER_TEMP/venv/bin/pytest"
 
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Build the release files
         run: |
           scripts/build-release.sh
@@ -85,7 +104,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [build, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -106,6 +125,19 @@ jobs:
         with:
           name: release-files
           path: dist
+
+      # Drafts are listed only with push access, which this job has: a draft left by a
+      # failed run would make the release fail only at the end
+      - name: No release with this tag yet, drafts included
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | if .draft then \"draft\" else \"published\" end")
+          if [[ -n $found ]]; then
+            echo "::error::A $found release $TAG already exists: delete it on the Releases page, then run again"
+            exit 1
+          fi
 
       - name: Check the release files
         run: |
