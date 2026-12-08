@@ -48,7 +48,7 @@ if (( uninstall )); then
     user_systemctl daemon-reload || true
     echo "removed $unit"
   fi
-  rm -rf -- "$lib"
+  rm -rf -- "$lib" "$lib.new" "$lib.old"
   rm -f -- "$bin"
   echo "removed $bin and $lib"
   exit 0
@@ -57,10 +57,17 @@ fi
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
   || { echo "error: Lampyris needs Python 3.11 or later" >&2; exit 1; }
 
-rm -rf -- "$lib"
-mkdir -p "$lib" "$(dirname "$bin")"
-cp -r "$root/src/lampyris" "$lib/"
-find "$lib" -name __pycache__ -type d -prune -exec rm -rf {} +
+rm -rf -- "$lib.new" "$lib.old"
+mkdir -p "$lib.new" "$(dirname "$bin")"
+cp -r "$root/src/lampyris" "$lib.new/"
+find "$lib.new" -name __pycache__ -type d -prune -exec rm -rf {} +
+# Swapped in with two renames: a dim or restore that a running watcher starts during a
+# reinstall finds the old or the new package, never a half-copied one
+if [[ -d $lib ]]; then
+  mv -- "$lib" "$lib.old"
+fi
+mv -- "$lib.new" "$lib"
+rm -rf -- "$lib.old"
 
 # repr() quotes the path safely for Python, whatever characters it holds
 lib_literal=$(python3 -c 'import sys; print(repr(sys.argv[1]))' "$lib")

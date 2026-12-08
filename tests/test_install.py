@@ -84,6 +84,7 @@ def test_reinstall_updates_and_restarts_a_running_unit(home):
 
     result = install(env)  # without --gnome: the installed unit is kept up to date
     assert result.returncode == 0, result.stderr
+    assert sorted(p.name for p in (home / ".local" / "lib").iterdir()) == ["lampyris"]
     assert f"restarted {UNIT}" in result.stdout
     assert unit_path(home).read_text() == (ROOT / "contrib" / "systemd" / UNIT).read_text()
     assert systemctl_calls(env) == ["daemon-reload", "is-active", "restart"]
