@@ -259,3 +259,16 @@ def test_restore_state_without_name(screens, store, start):
     report = core.restore(store, start())
     assert "monitor (bus 11): 40 -> 80" in report.lines
     assert "intel_backlight: 1953 -> 1982" in report.lines
+
+
+def test_status_lists_a_dimmed_monitor_when_no_screen_is_found(
+    fake_ddcutil, store, start, monkeypatch, tmp_path
+):
+    from lampyris import backlight
+
+    monkeypatch.setattr(backlight, "SYSFS", tmp_path / "none")
+    core.dim(store, start(), LEVEL)
+    fake_ddcutil.write(displays=[])  # monitor switched off or unplugged
+    screens, report = core.status(store)
+    assert [(s.key, s.dimmed, s.saved, s.current) for s in screens] == [(BENQ, True, 80, None)]
+    assert len(report.errors) == 1
