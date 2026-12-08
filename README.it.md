@@ -69,15 +69,18 @@ non serve l'utente root.
    lampyris --version
    ```
 
+   Su GNOME usa invece `scripts/install.sh --gnome`: installa anche il servizio
+   descritto sotto e lo avvia.
+
    Il codice va in `~/.local/lib/lampyris/` e `~/.local/bin/lampyris` è un breve
    programma di avvio che lo esegue. Eseguire di nuovo `scripts/install.sh` sostituisce
-   l'installazione.
+   l'installazione e riavvia il servizio per GNOME, se è in esecuzione.
 
    `~/.local/bin` deve essere nel tuo `PATH`: su Debian viene aggiunto all'accesso se la
    cartella esiste, quindi dopo averla creata esci e rientra una volta.
 
-Per disinstallare: esegui `scripts/install.sh -u`, poi cancella `~/.config/lampyris/`,
-`~/.local/state/lampyris/` e, su GNOME, il servizio descritto sotto.
+Per disinstallare: esegui `scripts/install.sh -u` (ferma e toglie anche il servizio per
+GNOME), poi cancella `~/.config/lampyris/` e `~/.local/state/lampyris/`.
 
 ## Uso
 
@@ -111,14 +114,8 @@ impostato senza attività e `restore` alla prima attività. Finché un'applicazi
 a GNOME di non considerare inattiva la sessione (per esempio un video in riproduzione)
 non viene abbassato niente.
 
-Per avviarlo a ogni sessione, installa il servizio utente di systemd:
-
-```bash
-mkdir -p ~/.config/systemd/user
-cp contrib/systemd/io.github.nidamanx.Lampyris.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now io.github.nidamanx.Lampyris.service
-```
+`scripts/install.sh --gnome` lo installa come servizio utente di systemd
+`io.github.nidamanx.Lampyris.service` e lo avvia subito e a ogni accesso.
 
 I suoi messaggi: `journalctl --user -u io.github.nidamanx.Lampyris.service`.
 

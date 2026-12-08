@@ -70,14 +70,18 @@ needed.
    lampyris --version
    ```
 
+   On GNOME, use `scripts/install.sh --gnome` instead: it also installs the service
+   described below and starts it.
+
    The code goes to `~/.local/lib/lampyris/`, and `~/.local/bin/lampyris` is a short
-   launcher that runs it. Running `scripts/install.sh` again replaces the installation.
+   launcher that runs it. Running `scripts/install.sh` again replaces the installation
+   and restarts the GNOME service if it is running.
 
    `~/.local/bin` must be in your `PATH`: on Debian it is added at login when the
    directory exists, so log out and in once after creating it.
 
-To uninstall: run `scripts/install.sh -u`, then delete `~/.config/lampyris/`,
-`~/.local/state/lampyris/` and, on GNOME, the service described below.
+To uninstall: run `scripts/install.sh -u` (it also stops and removes the GNOME
+service), then delete `~/.config/lampyris/` and `~/.local/state/lampyris/`.
 
 ## Usage
 
@@ -110,14 +114,8 @@ usage, 3 no screen found.
 set time without activity and `restore` at the first activity. While an application
 asks GNOME not to go idle (a video playing, for example) nothing is dimmed.
 
-To start it with every session, install the systemd user service:
-
-```bash
-mkdir -p ~/.config/systemd/user
-cp contrib/systemd/io.github.nidamanx.Lampyris.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now io.github.nidamanx.Lampyris.service
-```
+`scripts/install.sh --gnome` installs it as the systemd user service
+`io.github.nidamanx.Lampyris.service` and starts it now and at every login.
 
 Its messages: `journalctl --user -u io.github.nidamanx.Lampyris.service`.
 

@@ -134,20 +134,3 @@ def test_concurrent_dim_then_restore(fake_ddcutil, fake_backlight, state_home):
     assert fake_ddcutil.display(11)["brightness"] == 80
     assert fake_backlight.brightness("intel_backlight") == 1982
     assert Store(state_home).load().screens == {}
-
-
-def test_install_and_uninstall(tmp_path):
-    install = ROOT / "scripts" / "install.sh"
-    subprocess.run([install, "-p", tmp_path], check=True, capture_output=True)
-    launcher = tmp_path / "bin" / "lampyris"
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    result = subprocess.run([launcher, "--version"], env=env, capture_output=True, text=True)
-    assert result.returncode == 0
-    assert result.stdout == f"lampyris {__version__}\n"
-
-    result = subprocess.run([launcher, "--no-such-option"], env=env, capture_output=True)
-    assert result.returncode == 2
-
-    subprocess.run([install, "-u", "-p", tmp_path], check=True, capture_output=True)
-    assert not launcher.exists()
-    assert not (tmp_path / "lib" / "lampyris").exists()

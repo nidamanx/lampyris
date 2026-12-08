@@ -1,39 +1,54 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Installs Lampyris for the current user, as plain readable files: the package in
-# PREFIX/lib/lampyris and a short launcher in PREFIX/bin/lampyris.
+# ~/.local/lib/lampyris and a short launcher in ~/.local/bin/lampyris. With --gnome,
+# also the systemd user unit of the GNOME watcher, enabled and started.
 set -euo pipefail
 
+UNIT=io.github.nidamanx.Lampyris.service
+
 usage() {
-  cat <<'USAGE'
-Usage: scripts/install.sh [-h] [-u] [-p PREFIX]
+  cat <<USAGE
+Usage: scripts/install.sh [-h] [--gnome | -u]
 
-  -p PREFIX  where to install (default: ~/.local)
-  -u         uninstall; settings and saved state are kept
+  --gnome  also install $UNIT, which dims the screens when
+           GNOME is idle, and start it now and at every login
+  -u       uninstall, the unit included; settings and saved state are kept
 
-Installing again replaces the previous installation.
+Installing again replaces the previous installation; an installed unit is updated
+and restarted if it is running.
 USAGE
 }
 
-prefix="$HOME/.local"
+gnome=0
 uninstall=0
-while getopts ':hup:' opt; do
-  case $opt in
-    h) usage; exit 0 ;;
-    u) uninstall=1 ;;
-    p) prefix=$OPTARG ;;
+for arg in "$@"; do
+  case $arg in
+    -h | --help) usage; exit 0 ;;
+    --gnome) gnome=1 ;;
+    -u | --uninstall) uninstall=1 ;;
     *) usage >&2; exit 2 ;;
   esac
 done
+(( gnome && uninstall )) && { usage >&2; exit 2; }
 
-[[ -n $prefix ]] || { echo "error: empty PREFIX" >&2; exit 2; }
 root=$(cd "$(dirname "$0")/.." && pwd)
-lib="$prefix/lib/lampyris"
-bin="$prefix/bin/lampyris"
+lib="$HOME/.local/lib/lampyris"
+bin="$HOME/.local/bin/lampyris"
+unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+unit="$unit_dir/$UNIT"
 
-rm -rf -- "$lib"
-rm -f -- "$bin"
+user_systemctl() { systemctl --user "$@" >/dev/null 2>&1; }
+
 if (( uninstall )); then
+  if [[ -f $unit ]]; then
+    user_systemctl disable --now "$UNIT" || true
+    rm -f -- "$unit"
+    user_systemctl daemon-reload || true
+    echo "removed $unit"
+  fi
+  rm -rf -- "$lib"
+  rm -f -- "$bin"
   echo "removed $bin and $lib"
   exit 0
 fi
@@ -41,6 +56,7 @@ fi
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
   || { echo "error: Lampyris needs Python 3.11 or later" >&2; exit 1; }
 
+rm -rf -- "$lib"
 mkdir -p "$lib" "$(dirname "$bin")"
 cp -r "$root/src/lampyris" "$lib/"
 find "$lib" -name __pycache__ -type d -prune -exec rm -rf {} +
@@ -59,3 +75,35 @@ sys.exit(main())
 EOF
 chmod 755 "$bin"
 echo "installed $bin"
+
+(( gnome )) || [[ -f $unit ]] || exit 0
+
+if (( gnome )) && ! python3 -c 'import gi' 2>/dev/null; then
+  echo "warning: the GNOME watcher needs python3-gi (Debian, Ubuntu: sudo apt install python3-gi)" >&2
+fi
+mkdir -p "$unit_dir"
+install -m 644 "$root/contrib/systemd/$UNIT" "$unit"
+echo "installed $unit"
+if ! user_systemctl daemon-reload; then
+  echo "warning: no systemd user session here; from the desktop session run:" >&2
+  echo "  systemctl --user daemon-reload && systemctl --user enable --now $UNIT" >&2
+  exit 1
+fi
+status=0
+if user_systemctl is-active "$UNIT"; then
+  if user_systemctl restart "$UNIT"; then
+    echo "restarted $UNIT"
+  else
+    echo "warning: could not restart $UNIT: systemctl --user status $UNIT" >&2
+    status=1
+  fi
+fi
+if (( gnome )); then
+  if user_systemctl enable --now "$UNIT"; then
+    echo "enabled $UNIT: it runs now and at every login"
+  else
+    echo "warning: could not enable $UNIT: systemctl --user status $UNIT" >&2
+    status=1
+  fi
+fi
+exit "$status"

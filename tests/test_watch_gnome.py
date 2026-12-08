@@ -159,10 +159,16 @@ def test_self_command_runs_this_lampyris(tmp_path):
 
 
 def test_self_command_from_the_installed_files(tmp_path):
-    subprocess.run(
-        [ROOT / "scripts" / "install.sh", "-p", tmp_path], check=True, capture_output=True
-    )
-    lib = tmp_path / "lib" / "lampyris"
+    # A fake HOME and a fake systemctl: nothing real is touched
+    (tmp_path / "systemctl").symlink_to(ROOT / "tests" / "fake_systemctl")
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "XDG_CONFIG_HOME")}
+    env |= {
+        "HOME": str(tmp_path),
+        "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+        "FAKE_SYSTEMCTL_LOG": str(tmp_path / "systemctl.log"),
+    }
+    subprocess.run([ROOT / "scripts" / "install.sh"], env=env, check=True, capture_output=True)
+    lib = tmp_path / ".local" / "lib" / "lampyris"
     code = (
         "import os, subprocess, sys\n"
         "from lampyris.watch.gnome import self_command\n"

@@ -71,5 +71,6 @@ jobs:
 
       - name: Install and run
         run: |
-          scripts/install.sh -p "$RUNNER_TEMP/local"
-          "$RUNNER_TEMP/local/bin/lampyris" --version
+          mkdir "$RUNNER_TEMP/home"
+          HOME="$RUNNER_TEMP/home" scripts/install.sh
+          "$RUNNER_TEMP/home/.local/bin/lampyris" --version
