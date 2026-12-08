@@ -3,7 +3,8 @@
 
 import re
 import subprocess
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, replace
 
 DDCUTIL = "ddcutil"
 TIMEOUT = 15  # seconds; a normal call takes 0.1-2 s
@@ -25,11 +26,16 @@ class Display:
     model: str
     serial: str
     valid: bool
+    shared_serial: bool = False  # another connected monitor reports the same serial
 
     @property
     def key(self) -> str:
-        """Identity kept in the state: the bus number can change between boots."""
-        if self.serial:
+        """Identity kept in the state: the bus number can change between boots.
+
+        Some models report the same serial (often "0") on every unit: two of them
+        connected together are told apart by bus.
+        """
+        if self.serial and not self.shared_serial:
             return f"ddc:serial:{self.serial}"
         return f"ddc:model:{self.model}:bus:{self.bus}"
 
@@ -87,7 +93,8 @@ def parse_detect(text: str) -> list[Display]:
             if field:
                 block.setdefault(field.group(1).strip(), field.group(2).strip())
     close()
-    return displays
+    serials = Counter(d.serial for d in displays if d.serial)
+    return [replace(d, shared_serial=serials[d.serial] > 1) for d in displays]
 
 
 def detect() -> list[Display]:

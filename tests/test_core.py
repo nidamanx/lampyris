@@ -86,6 +86,20 @@ def test_dim_and_restore(screens, store, start):
     assert store.load().screens == {}
 
 
+def test_twin_monitors_keep_their_own_original(screens, store, start):
+    ddc, _ = screens
+    twins = [
+        {"bus": 11, "connector": "DP-1", "model": "Twin", "serial": "0", "valid": True,
+         "brightness": 80, "max": 100},
+        {"bus": 12, "connector": "DP-2", "model": "Twin", "serial": "0", "valid": True,
+         "brightness": 60, "max": 100},
+    ]  # fmt: skip
+    ddc.write(displays=twins)
+    core.dim(store, start(), LEVEL)
+    assert core.restore(store, start()).errors == []
+    assert [ddc.display(11)["brightness"], ddc.display(12)["brightness"]] == [80, 60]
+
+
 def test_invalid_display_is_never_touched(screens, store, start):
     ddc, _ = screens
     core.dim(store, start(), LEVEL)

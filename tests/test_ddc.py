@@ -62,6 +62,13 @@ def test_key():
     assert Display(7, "", "Some Model", "", True).key == "ddc:model:Some Model:bus:7"
 
 
+def test_monitors_with_the_same_serial_are_told_apart_by_bus():
+    twin = DETECT.split("\n\n")[0].replace("FAKE00001", "0")
+    text = twin + "\n\n" + twin.replace("i2c-11", "i2c-12") + "\n"
+    keys = [d.key for d in ddc.parse_detect(text)]
+    assert keys == ["ddc:model:BenQ EX240:bus:11", "ddc:model:BenQ EX240:bus:12"]
+
+
 def test_parse_getvcp():
     assert ddc.parse_getvcp("VCP 10 C 80 100\n") == (80, 100)
 
