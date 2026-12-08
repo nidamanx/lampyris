@@ -98,6 +98,18 @@ def test_gnome_without_a_user_session(home):
     assert unit_path(home).exists()
 
 
+def test_uninstall_without_a_user_session_removes_the_links(home):
+    home, env = home
+    assert install(env, "--gnome").returncode == 0
+    wants = unit_path(home).parent / "graphical-session.target.wants"
+    wants.mkdir()
+    (wants / UNIT).symlink_to(unit_path(home))  # what a real enable creates
+    env["FAKE_SYSTEMCTL_FAIL"] = "1"
+    assert install(env, "-u").returncode == 0
+    assert not (wants / UNIT).is_symlink()
+    assert not unit_path(home).exists()
+
+
 def test_usage_errors(home):
     _, env = home
     assert install(env, "--gnome", "-u").returncode == 2

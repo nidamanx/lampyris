@@ -43,7 +43,8 @@ user_systemctl() { systemctl --user "$@" >/dev/null 2>&1; }
 if (( uninstall )); then
   if [[ -f $unit ]]; then
     user_systemctl disable --now "$UNIT" || true
-    rm -f -- "$unit"
+    # Without a user session disable fails: remove its links by hand
+    rm -f -- "$unit" "$unit_dir"/*.wants/"$UNIT"
     user_systemctl daemon-reload || true
     echo "removed $unit"
   fi
