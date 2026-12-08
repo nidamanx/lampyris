@@ -170,9 +170,28 @@ def test_reinstall_updates_the_script_but_not_a_removed_autostart_entry(home):
     assert not autostart.exists()
 
 
+def test_swayidle_installs_the_script(home):
+    home, env = home
+    result = install(env, "--swayidle")
+    assert result.returncode == 0, result.stderr
+    script = home / ".local" / "bin" / "lampyris-swayidle"
+    assert script.read_bytes() == (ROOT / "contrib" / "swayidle" / "lampyris-swayidle").read_bytes()
+    assert os.access(script, os.X_OK)
+    assert f"exec {script}" in result.stdout
+    assert not (home / ".config" / "autostart").exists()
+
+    script.write_text("old\n")
+    assert install(env).returncode == 0  # an installed script is kept up to date
+    assert script.read_bytes() == (ROOT / "contrib" / "swayidle" / "lampyris-swayidle").read_bytes()
+
+    assert install(env, "-u").returncode == 0
+    assert not script.exists()
+
+
 def test_usage_errors(home):
     _, env = home
     assert install(env, "--gnome", "-u").returncode == 2
     assert install(env, "--gnome", "--xss-lock").returncode == 2
     assert install(env, "--xss-lock", "-u").returncode == 2
+    assert install(env, "--swayidle", "--xss-lock").returncode == 2
     assert install(env, "--xfce").returncode == 2
