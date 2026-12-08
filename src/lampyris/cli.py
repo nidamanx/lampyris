@@ -53,6 +53,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     _add_level(commands.add_parser("dim", help="lower the brightness of every screen"))
     commands.add_parser("restore", help="bring back the brightness saved by dim")
+    commands.add_parser("off", help="stop dimming until lampyris on, restoring dimmed screens now")
+    commands.add_parser("on", help="dim the screens again when idle")
     status = commands.add_parser(
         "status", help="show every screen, its saved brightness and the settings"
     )
@@ -105,11 +107,13 @@ def _print_status(
     screens: list[core.ScreenStatus],
     report: core.Report,
     settings: config.Config,
+    enabled: bool,
     as_json: bool,
 ) -> None:
     if as_json:
         data = {
             "schema": STATUS_SCHEMA,
+            "enabled": enabled,
             "settings": asdict(settings),
             "screens": [asdict(s) for s in screens],
         }
@@ -122,6 +126,7 @@ def _print_status(
         dimmed = f", dimmed (saved {s.saved})" if s.dimmed else ""
         print(f"{s.name} [{s.backend}]: {current}{dimmed}")
     print(f"settings: {config.describe(settings)}")
+    print("dimming: on" if enabled else "dimming: off (lampyris on turns it back on)")
 
 
 def _config(args: argparse.Namespace) -> int:
@@ -180,9 +185,13 @@ def main(argv: list[str] | None = None) -> int:
             report = core.dim(store, process_start(), level)
         elif args.command == "restore":
             report = core.restore(store, process_start())
+        elif args.command == "off":
+            report = core.turn_off(store, process_start())
+        elif args.command == "on":
+            report = core.turn_on(store, process_start())
         else:
             screens, report = core.status(store)
-            _print_status(screens, report, config.load(), args.json)
+            _print_status(screens, report, config.load(), not store.is_off(), args.json)
             report.lines.clear()
     except core.NoScreens as exc:
         print(f"lampyris: {exc}", file=sys.stderr)

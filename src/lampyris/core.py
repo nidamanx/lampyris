@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""dim, restore and status over every screen: external monitors and built-in panels."""
+"""dim, restore, off, on and status over every screen: external monitors and panels."""
 
 import logging
 import math
@@ -84,6 +84,9 @@ def dim(store: Store, start: Start, level: int) -> Report:
         if state is None:
             report.superseded = True
             return report
+        if store.is_off():
+            report.lines.append("lampyris is off: nothing dimmed")
+            return report
         for screen in discover(report):
             _dim_one(screen, state, level, report)
     return report
@@ -126,10 +129,44 @@ def restore(store: Store, start: Start) -> Report:
         if state is None:
             report.superseded = True
             return report
-        for key, saved in list(state.screens.items()):
-            if _restore_one(key, saved, report):
-                del state.screens[key]
+        _restore_all(state, report)
     return report
+
+
+def turn_off(store: Store, start: Start) -> Report:
+    """No dimming until turn_on; dimmed screens are restored at once."""
+    report = Report()
+    with store.transaction(start) as state:
+        if state is None:
+            report.superseded = True
+            return report
+        if store.is_off():
+            report.lines.append("lampyris is already off")
+        else:
+            store.set_off(True)
+            report.lines.append("lampyris is off: no dimming until lampyris on")
+        _restore_all(state, report)
+    return report
+
+
+def turn_on(store: Store, start: Start) -> Report:
+    report = Report()
+    with store.transaction(start) as state:
+        if state is None:
+            report.superseded = True
+            return report
+        if store.is_off():
+            store.set_off(False)
+            report.lines.append("lampyris is on: screens are dimmed again when idle")
+        else:
+            report.lines.append("lampyris is already on")
+    return report
+
+
+def _restore_all(state: State, report: Report) -> None:
+    for key, saved in list(state.screens.items()):
+        if _restore_one(key, saved, report):
+            del state.screens[key]
 
 
 def _saved_screen(key: str, saved: Saved) -> Screen:

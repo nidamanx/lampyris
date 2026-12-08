@@ -273,3 +273,44 @@ def test_status_lists_a_dimmed_monitor_when_no_screen_is_found(
     assert [(s.key, s.dimmed, s.saved, s.current) for s in screens] == [(BENQ, True, 80, None)]
     assert report.lines == ["no backlight device and no monitor with DDC/CI"]
     assert len(report.errors) == 1
+
+
+def test_off_restores_and_stops_dimming(screens, store, start):
+    ddc, panel = screens
+    core.dim(store, start(), LEVEL)
+    report = core.turn_off(store, start())
+    assert report.errors == []
+    assert ddc.display(11)["brightness"] == 80
+    assert panel.brightness("intel_backlight") == 1982
+    assert store.load().screens == {}
+
+    calls = len(ddc.calls())
+    report = core.dim(store, start(), LEVEL)
+    assert report.lines == ["lampyris is off: nothing dimmed"]
+    assert len(ddc.calls()) == calls  # not even a detect
+    assert store.load().screens == {}
+
+    core.turn_on(store, start())
+    core.dim(store, start(), LEVEL)
+    assert ddc.display(11)["brightness"] == 40
+
+
+def test_off_keeps_a_failed_restore_to_retry(screens, store, start):
+    ddc, _ = screens
+    core.dim(store, start(), LEVEL)
+    set_ddc(ddc, fail=99)  # stays as a monitor in DPMS off
+    report = core.turn_off(store, start())
+    assert report.errors
+    assert store.is_off()
+    assert BENQ in store.load().screens
+    set_ddc(ddc, fail=0)
+    assert core.restore(store, start()).errors == []
+    assert ddc.display(11)["brightness"] == 80
+
+
+def test_dim_started_before_off_does_nothing(screens, store):
+    ddc, _ = screens
+    core.turn_off(store, Start(BOOT, 10))
+    report = core.dim(store, Start(BOOT, 5), LEVEL)
+    assert report.superseded
+    assert ddc.calls() == []

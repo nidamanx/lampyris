@@ -54,6 +54,7 @@ def test_dim_restore_status(fake_ddcutil, fake_backlight, state_home, capsys):
     assert main(["status", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["schema"] == 1
+    assert data["enabled"] is True
     assert data["settings"] == {"delay": 300, "level": 40}
     benq = next(s for s in data["screens"] if s["backend"] == "ddc")
     assert benq == {
@@ -71,12 +72,45 @@ def test_dim_restore_status(fake_ddcutil, fake_backlight, state_home, capsys):
     assert main(["status"]) == 0
     out = capsys.readouterr().out
     assert "BenQ EX240 (bus 11) [ddc]: 40/100, dimmed (saved 80)" in out
-    assert out.endswith("settings: dim to 40 % after 300 s (5 min) of inactivity\n")
+    assert out.endswith("settings: dim to 40 % after 300 s (5 min) of inactivity\ndimming: on\n")
 
     assert main(["restore"]) == 0
     assert fake_ddcutil.display(11)["brightness"] == 80
     assert fake_backlight.brightness("intel_backlight") == 1982
     assert (state_home / "state.json").exists()
+
+
+def test_off_and_on(fake_ddcutil, fake_backlight, state_home, capsys):
+    assert main(["dim"]) == 0
+    capsys.readouterr()
+
+    assert main(["off"]) == 0
+    assert capsys.readouterr().out == (
+        "lampyris is off: no dimming until lampyris on\n"
+        "intel_backlight: 1953 -> 1982\n"
+        "BenQ EX240 (bus 11): 40 -> 80\n"
+    )
+    assert (state_home / "off").exists()
+
+    assert main(["dim"]) == 0
+    assert capsys.readouterr().out == "lampyris is off: nothing dimmed\n"
+    assert fake_ddcutil.display(11)["brightness"] == 80
+
+    assert main(["status", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["enabled"] is False
+    assert main(["status"]) == 0
+    assert capsys.readouterr().out.endswith("dimming: off (lampyris on turns it back on)\n")
+
+    assert main(["off"]) == 0
+    assert capsys.readouterr().out == "lampyris is already off\n"
+
+    assert main(["on"]) == 0
+    assert capsys.readouterr().out == "lampyris is on: screens are dimmed again when idle\n"
+    assert not (state_home / "off").exists()
+    assert main(["on"]) == 0
+    assert capsys.readouterr().out == "lampyris is already on\n"
+    assert main(["dim"]) == 0
+    assert fake_ddcutil.display(11)["brightness"] == 40
 
 
 def test_dim_level_option_beats_the_settings_file(fake_ddcutil, fake_backlight, state_home):

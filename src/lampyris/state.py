@@ -2,7 +2,8 @@
 """Saved brightness of dimmed screens, shared by every lampyris process.
 
 The state file survives a crash of the caller and a logout. Every command works
-inside one transaction: an exclusive lock, then load, change, atomic save.
+inside one transaction: an exclusive lock, then load, change, atomic save. The file
+"off", next to it, turns dimming off until it is removed.
 """
 
 import fcntl
@@ -21,6 +22,7 @@ log = logging.getLogger(__name__)
 SCHEMA = 1
 STATE_FILE = "state.json"
 LOCK_FILE = "state.lock"
+OFF_FILE = "off"
 
 
 @dataclass(frozen=True)
@@ -119,6 +121,17 @@ class Store:
     def __init__(self, directory: Path | None = None) -> None:
         self.directory = directory or state_dir()
         self.path = self.directory / STATE_FILE
+        self.off_path = self.directory / OFF_FILE
+
+    def is_off(self) -> bool:
+        return self.off_path.exists()
+
+    def set_off(self, off: bool) -> None:
+        """Change it inside a transaction, so that a dim never runs halfway through."""
+        if off:
+            self.off_path.touch()
+        else:
+            self.off_path.unlink(missing_ok=True)
 
     def load(self) -> State:
         try:

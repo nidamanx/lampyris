@@ -28,6 +28,7 @@ DDC/CI. Lampyris dims every connected screen, external and built-in, in the same
   monitors, the kernel backlight for the built-in screen.
 - Two commands, `lampyris dim` and `lampyris restore`, that any program detecting
   inactivity can run.
+- `lampyris off` and `lampyris on` turn dimming off and back on, in every environment.
 - On GNOME it detects inactivity by itself and respects requests not to go idle: no
   dimming while a video is playing.
 - On X11 desktops (XFCE, i3, Openbox and many others) `lampyris-xss-lock` detects
@@ -101,6 +102,7 @@ $ lampyris status
 intel_backlight [backlight]: 2000/4882
 BenQ EX240 (bus 11) [ddc]: 80/100
 settings: dim to 20 % after 300 s (5 min) of inactivity
+dimming: on
 $ lampyris dim
 intel_backlight: 2000 -> 976
 BenQ EX240 (bus 11): 80 -> 20
@@ -113,8 +115,12 @@ BenQ EX240 (bus 11): 20 -> 80
   Running it again changes nothing and keeps the saved values.
 - `lampyris restore` brings back the saved brightness. If you changed a screen's
   brightness by hand while it was dimmed, that screen is left as it is.
-- `lampyris status` shows every screen and the values of `config.toml` (or the
-  defaults); `lampyris status --json` gives the same information for scripts.
+- `lampyris off` stops dimming, whatever runs `lampyris dim`, until `lampyris on`, also
+  after a restart; screens dimmed at that moment are restored at once. `lampyris dim`
+  then changes nothing; `lampyris restore` still works.
+- `lampyris status` shows every screen, the values of `config.toml` (or the
+  defaults) and whether dimming is on; `lampyris status --json` gives the same
+  information for scripts.
 - `lampyris config` shows the settings and changes them (see Settings).
 - `lampyris --help` and `lampyris COMMAND --help` list the options.
 

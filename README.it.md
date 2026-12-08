@@ -30,6 +30,8 @@ gli schermi collegati, esterni e integrati.
   esterni, retroilluminazione del kernel per lo schermo integrato.
 - Due comandi, `lampyris dim` e `lampyris restore`, che qualunque programma capace di
   rilevare l'inattività può eseguire.
+- `lampyris off` e `lampyris on` spengono e riaccendono l'abbassamento, in ogni
+  ambiente.
 - Su GNOME rileva da solo l'inattività e rispetta i programmi che la bloccano: niente
   abbassamento mentre è in riproduzione un video.
 - Sugli ambienti X11 (XFCE, i3, Openbox e molti altri) `lampyris-xss-lock` rileva
@@ -103,6 +105,7 @@ $ lampyris status
 intel_backlight [backlight]: 2000/4882
 BenQ EX240 (bus 11) [ddc]: 80/100
 settings: dim to 20 % after 300 s (5 min) of inactivity
+dimming: on
 $ lampyris dim
 intel_backlight: 2000 -> 976
 BenQ EX240 (bus 11): 80 -> 20
@@ -115,8 +118,13 @@ BenQ EX240 (bus 11): 20 -> 80
   nuovo non cambia niente e tiene i valori salvati.
 - `lampyris restore` riporta la luminosità salvata. Se durante l'abbassamento hai
   cambiato a mano la luminosità di uno schermo, quello schermo resta com'è.
-- `lampyris status` mostra tutti gli schermi e i valori di `config.toml` (o quelli
-  predefiniti); `lampyris status --json` dà le stesse informazioni per gli script.
+- `lampyris off` ferma l'abbassamento, qualunque programma esegua `lampyris dim`, fino
+  a `lampyris on`, anche dopo un riavvio; gli schermi abbassati in quel momento vengono
+  ripristinati subito. `lampyris dim` allora non cambia niente; `lampyris restore`
+  funziona comunque.
+- `lampyris status` mostra tutti gli schermi, i valori di `config.toml` (o quelli
+  predefiniti) e se l'abbassamento è acceso; `lampyris status --json` dà le stesse
+  informazioni per gli script.
 - `lampyris config` mostra le impostazioni e le cambia (vedi Impostazioni).
 - `lampyris --help` e `lampyris COMANDO --help` elencano le opzioni.
 
