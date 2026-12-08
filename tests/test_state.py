@@ -110,6 +110,18 @@ def test_directory_created_private(tmp_path):
         '"original": 80, "dimmed": 40, "maximum": 100, "time": "t"}}}',
         '{"schema": 1, "screens": {"k": {"backend": "ddc", "address": 1, '
         '"original": 80, "dimmed": 40, "maximum": 100, "time": "t"}}}',
+        '{"schema": 1, "screens": {"k": {"backend": "ddc", "address": "abc", '
+        '"original": 80, "dimmed": 40, "maximum": 100, "time": "t"}}}',
+        '{"schema": 1, "screens": {"k": {"backend": "backlight", "address": "../x", '
+        '"original": 80, "dimmed": 40, "maximum": 100, "time": "t"}}}',
+        '{"schema": 1, "screens": {"k": {"backend": "backlight", "address": "..", '
+        '"original": 80, "dimmed": 40, "maximum": 100, "time": "t"}}}',
+        '{"schema": 1, "screens": {"k": {"backend": "ddc", "address": "1", '
+        '"original": -5, "dimmed": 40, "maximum": 100, "time": "t"}}}',
+        '{"schema": 1, "screens": {"k": {"backend": "ddc", "address": "1", '
+        '"original": 80, "dimmed": 140, "maximum": 100, "time": "t"}}}',
+        '{"schema": 1, "screens": {"k": {"backend": "ddc", "address": "1", '
+        '"original": 0, "dimmed": 0, "maximum": 0, "time": "t"}}}',
         '{"schema": 1}',
         '{"schema": 1, "screens": []}',
         '{"schema": 1, "screens": {"k": 5}}',

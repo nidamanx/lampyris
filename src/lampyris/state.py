@@ -87,6 +87,13 @@ def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _valid_address(backend: str, address: str) -> bool:
+    if backend == "ddc":
+        return address.isascii() and address.isdigit()  # i2c bus number
+    # A device name in /sys/class/backlight, never a path
+    return address not in ("", ".", "..") and "/" not in address and "\0" not in address
+
+
 def _decode(data: object) -> State:
     """State from parsed JSON; ValueError or TypeError for anything unexpected."""
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
@@ -98,9 +105,16 @@ def _decode(data: object) -> State:
     for saved in screens.values():
         if saved.backend not in ("ddc", "backlight") or not isinstance(saved.address, str):
             raise ValueError("unknown screen")
+        # Written by dim, but the file can be edited or damaged: restore must not stop
+        # on an address it cannot use, nor write a negative value. original has no upper
+        # bound: some monitors report a current value above their maximum
+        if not _valid_address(saved.backend, saved.address):
+            raise ValueError(f"address {saved.address!r} is not valid")
         for name in ("original", "dimmed", "maximum"):
             if not _is_int(getattr(saved, name)):
                 raise ValueError(f"{name} is not an integer")
+        if not (saved.maximum > 0 and 0 <= saved.dimmed <= saved.maximum and saved.original >= 0):
+            raise ValueError("brightness out of range")
     last = data.get("last")
     if last is not None:
         last = Start(**last)

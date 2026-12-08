@@ -314,3 +314,12 @@ def test_dim_started_before_off_does_nothing(screens, store):
     report = core.dim(store, Start(BOOT, 5), LEVEL)
     assert report.superseded
     assert ddc.calls() == []
+
+
+def test_monitor_reporting_above_its_maximum_is_restored(screens, store, start):
+    ddc, _ = screens
+    set_ddc(ddc, brightness=120)  # some firmware reports more than the maximum
+    core.dim(store, start(), LEVEL)
+    assert store.load().screens[BENQ].original == 120
+    assert core.restore(store, start()).errors == []
+    assert ddc.display(11)["brightness"] == 120
