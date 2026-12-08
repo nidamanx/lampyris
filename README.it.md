@@ -8,10 +8,11 @@
 > *Lampyris* (latino): la lucciola. La sua luce si attenua e si riaccende piano:
 > così fa lo schermo, che si abbassa quando non lo usi e torna normale appena riprendi.
 
-Lampyris abbassa la luminosità degli schermi dopo un periodo di inattività, come avviso
-prima che lo schermo si spenga, e la riporta al valore di prima appena torni a usare il
-computer. Funziona sia con i **monitor esterni** (tramite **DDC/CI**) sia con lo **schermo
-integrato** del portatile (tramite la retroilluminazione del kernel).
+Lampyris abbassa la luminosità degli schermi dopo un periodo di inattività e la riporta
+al valore di prima appena torni a usare il computer. Uno schermo meno luminoso consuma
+meno e, sui pannelli OLED, usura meno i pixel; serve anche come avviso che lo schermo sta
+per spegnersi. Funziona sia con i **monitor esterni** (tramite **DDC/CI**) sia con lo
+**schermo integrato** del portatile (tramite la retroilluminazione del kernel).
 
 ## Perché
 

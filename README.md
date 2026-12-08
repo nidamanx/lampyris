@@ -8,9 +8,10 @@
 > *Lampyris* (Latin): the firefly. Its light softly dims and comes back:
 > so does the screen, dimming when you are away and back to normal as soon as you return.
 
-Lampyris dims your screens after a period of inactivity, as a warning before the screen
-turns off, and restores the previous brightness as soon as you use the computer again.
-It works with **external monitors** (through **DDC/CI**) and with the laptop's
+Lampyris dims your screens after a period of inactivity and restores the previous
+brightness as soon as you use the computer again. A dimmer screen uses less power and, on
+OLED panels, wears the pixels less; it is also a warning that the screen is about to turn
+off. It works with **external monitors** (through **DDC/CI**) and with the laptop's
 **built-in screen** (through the kernel backlight).
 
 ## Why
