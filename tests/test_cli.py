@@ -166,8 +166,10 @@ def test_concurrent_dim_then_restore(fake_ddcutil, fake_backlight, state_home):
         time.sleep(0.1)  # distinct start times
         restore = run_cli("restore")
         time.sleep(0.5)
-    assert dim.wait(timeout=30) == 0
-    assert restore.wait(timeout=30) == 0
+    # communicate() reads and closes the pipes: wait() alone leaves them open
+    for process in (dim, restore):
+        process.communicate(timeout=30)
+        assert process.returncode == 0
     assert fake_ddcutil.display(11)["brightness"] == 80
     assert fake_backlight.brightness("intel_backlight") == 1982
     assert Store(state_home).load().screens == {}
