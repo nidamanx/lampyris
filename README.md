@@ -107,7 +107,7 @@ BenQ EX240 (bus 11): 20 -> 80
 - `lampyris --help` and `lampyris COMMAND --help` list the options.
 
 Exit codes: 0 done, 1 an error on at least one screen (the others are handled), 2 wrong
-usage, 3 no screen found.
+usage, 3 no screen found (for `status`, only when no screen is left dimmed either).
 
 ## GNOME
 

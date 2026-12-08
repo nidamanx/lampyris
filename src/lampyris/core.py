@@ -200,10 +200,11 @@ def status(store: Store) -> tuple[list[ScreenStatus], Report]:
     state = store.load()
     try:
         found = discover(report, note_missing_ddcutil=True)
-    except NoScreens:
+    except NoScreens as exc:
         if not state.screens:
             raise
-        found = []  # nothing connected now, but dimmed screens are still worth showing
+        report.lines.append(str(exc))  # nothing found now: the dimmed screens still show
+        found = []
     keys = {screen.key for screen in found}
     # Dimmed screens not seen now (monitor off or unplugged) are still listed
     screens = found + [_saved_screen(k, s) for k, s in state.screens.items() if k not in keys]

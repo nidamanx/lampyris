@@ -106,7 +106,8 @@ BenQ EX240 (bus 11): 20 -> 80
 - `lampyris --help` e `lampyris COMANDO --help` elencano le opzioni.
 
 Codici di uscita: 0 fatto, 1 errore su almeno uno schermo (gli altri vengono gestiti),
-2 uso errato, 3 nessuno schermo trovato.
+2 uso errato, 3 nessuno schermo trovato (per `status`, solo se non resta nemmeno uno
+schermo abbassato).
 
 ## GNOME
 

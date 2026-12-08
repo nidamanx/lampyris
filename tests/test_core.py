@@ -271,4 +271,5 @@ def test_status_lists_a_dimmed_monitor_when_no_screen_is_found(
     fake_ddcutil.write(displays=[])  # monitor switched off or unplugged
     screens, report = core.status(store)
     assert [(s.key, s.dimmed, s.saved, s.current) for s in screens] == [(BENQ, True, 80, None)]
+    assert report.lines == ["no backlight device and no monitor with DDC/CI"]
     assert len(report.errors) == 1
