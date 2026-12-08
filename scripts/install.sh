@@ -94,8 +94,13 @@ install -m 644 "$root/contrib/systemd/$UNIT" "$unit"
 echo "installed $unit"
 if ! user_systemctl daemon-reload; then
   echo "warning: no systemd user session here; from the desktop session run:" >&2
-  echo "  systemctl --user daemon-reload && systemctl --user enable --now $UNIT" >&2
-  exit 1
+  if (( gnome )); then
+    echo "  systemctl --user daemon-reload && systemctl --user enable --now $UNIT" >&2
+    exit 1
+  fi
+  # Only the update of an installed unit is pending: never enable what the user disabled
+  echo "  systemctl --user daemon-reload && systemctl --user try-restart $UNIT" >&2
+  exit 0
 fi
 status=0
 if user_systemctl is-active "$UNIT"; then

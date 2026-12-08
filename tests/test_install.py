@@ -111,6 +111,16 @@ def test_uninstall_without_a_user_session_removes_the_links(home):
     assert not unit_path(home).exists()
 
 
+def test_reinstall_without_a_user_session_does_not_ask_to_enable(home):
+    _, env = home
+    assert install(env, "--gnome").returncode == 0
+    env["FAKE_SYSTEMCTL_FAIL"] = "1"
+    result = install(env)
+    assert result.returncode == 0
+    assert "try-restart" in result.stderr
+    assert "enable" not in result.stderr
+
+
 def test_usage_errors(home):
     _, env = home
     assert install(env, "--gnome", "-u").returncode == 2
