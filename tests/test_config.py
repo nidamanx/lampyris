@@ -6,25 +6,23 @@ import pytest
 from lampyris import config
 
 
-@pytest.mark.parametrize(("value", "seconds"), [(300, 300), (1, 1), ("20", 20), (" 90 ", 90)])
-def test_parse_delay(value, seconds):
-    assert config.parse_delay(value) == seconds
+@pytest.mark.parametrize("value", [300, 1])
+def test_parse_delay(value):
+    assert config.parse_delay(value) == value
 
 
-@pytest.mark.parametrize("value", [0, "0", 1.5, "1.5", "5m", "20s", "x", "-1", True, ""])
+@pytest.mark.parametrize("value", [0, -1, 1.5, "300", "5m", True])
 def test_parse_delay_rejects(value):
     with pytest.raises(ValueError):
         config.parse_delay(value)
 
 
-@pytest.mark.parametrize(
-    ("value", "level"), [(20, 20), ("20", 20), ("20%", 20), (1, 1), (100, 100)]
-)
-def test_parse_level(value, level):
-    assert config.parse_level(value) == level
+@pytest.mark.parametrize("value", [20, 1, 100])
+def test_parse_level(value):
+    assert config.parse_level(value) == value
 
 
-@pytest.mark.parametrize("value", [0, 101, 20.5, "x", "20.5", True, "-5"])
+@pytest.mark.parametrize("value", [0, 101, -5, 20.5, "20", "20%", True])
 def test_parse_level_rejects(value):
     with pytest.raises(ValueError):
         config.parse_level(value)
@@ -58,7 +56,7 @@ def test_missing_file_gives_the_defaults(caplog):
 
 
 def test_settings_are_read(config_home):
-    write(config_home, 'delay = 120\nlevel = "35%"\n')
+    write(config_home, "delay = 120\nlevel = 35\n")
     assert config.load() == config.Config(delay=120, level=35)
 
 

@@ -20,9 +20,13 @@ STATUS_SCHEMA = 1  # raised only on an incompatible change of `status --json`
 
 
 def _argument(parse):
-    def convert(text: str):
+    def convert(text: str) -> int:
         try:
-            return parse(text)
+            number = int(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"not a whole number: {text!r}") from None
+        try:
+            return parse(number)
         except ValueError as exc:
             raise argparse.ArgumentTypeError(str(exc)) from None
 

@@ -80,7 +80,7 @@ def test_dim_restore_status(fake_ddcutil, fake_backlight, state_home, capsys):
 
 
 def test_dim_level_option_beats_the_settings_file(fake_ddcutil, fake_backlight, state_home):
-    assert main(["dim", "--level", "25%"]) == 0
+    assert main(["dim", "--level", "25"]) == 0
     assert fake_ddcutil.display(11)["brightness"] == 25
 
 

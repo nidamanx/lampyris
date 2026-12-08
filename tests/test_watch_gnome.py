@@ -195,6 +195,7 @@ def test_self_command_from_the_installed_files(tmp_path):
         ["watch", "--backend", "gnome", "--delay", "0"],
         ["watch", "--backend", "gnome", "--delay", "5m"],
         ["watch", "--backend", "gnome", "--level", "101"],
+        ["watch", "--backend", "gnome", "--level", "20%"],
     ],
 )
 def test_watch_usage_errors(argv):

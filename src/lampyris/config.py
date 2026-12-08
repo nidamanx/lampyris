@@ -10,7 +10,6 @@ default, so a typo never stops a dim.
 
 import logging
 import os
-import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,8 +19,6 @@ log = logging.getLogger(__name__)
 FILE = "config.toml"
 DELAY = 300  # seconds
 LEVEL = 20  # percent of the maximum
-
-_PERCENT = re.compile(r"(\d+)\s*%?")
 
 
 @dataclass(frozen=True)
@@ -36,35 +33,26 @@ def path() -> Path:
     return root / "lampyris" / FILE
 
 
+def _is_whole(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)  # TOML true is an int
+
+
 def parse_delay(value: object) -> int:
-    """Whole seconds, at least 1, as a number or text."""
-    if isinstance(value, bool):
-        raise ValueError(f"not a whole number of seconds: {value!r}")
-    if isinstance(value, int):
-        seconds = value
-    elif isinstance(value, str) and value.strip().isdigit():
-        seconds = int(value)
-    else:
+    """Whole seconds, at least 1."""
+    if not _is_whole(value):
         raise ValueError(f"not a whole number of seconds: {value!r} (e.g. 300)")
-    if seconds < 1:
+    if value < 1:
         raise ValueError(f"must be at least 1 second: {value!r}")
-    return seconds
+    return value
 
 
 def parse_level(value: object) -> int:
-    """Whole percent 1-100, as a number or text with an optional %."""
-    if isinstance(value, bool):
-        raise ValueError(f"not a percentage: {value!r}")
-    if isinstance(value, int):
-        number = value
-    else:
-        match = _PERCENT.fullmatch(str(value).strip())
-        if not match:
-            raise ValueError(f"not a whole percentage: {value!r} (1-100, e.g. 20)")
-        number = int(match[1])
-    if not 1 <= number <= 100:
+    """Whole percent, 1-100."""
+    if not _is_whole(value):
+        raise ValueError(f"not a whole percentage: {value!r} (1-100, e.g. 20)")
+    if not 1 <= value <= 100:
         raise ValueError(f"must be between 1 and 100: {value!r}")
-    return number
+    return value
 
 
 def format_delay(seconds: int) -> str:
