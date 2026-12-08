@@ -127,9 +127,11 @@ class Watcher:
         self.spawn(["restore"])
 
 
-def _idle_delay(gio) -> int:
+def idle_delay(gio) -> int:
+    """GNOME's blank delay in seconds; 0 when unknown (reading a missing key aborts)."""
     source = gio.SettingsSchemaSource.get_default()
-    if source is None or source.lookup(SESSION_SCHEMA, True) is None:
+    schema = source.lookup(SESSION_SCHEMA, True) if source is not None else None
+    if schema is None or not schema.has_key("idle-delay"):
         return 0
     return int(gio.Settings.new(SESSION_SCHEMA).get_value("idle-delay").unpack())
 
@@ -236,7 +238,7 @@ def run(delay: int, level: int | None) -> int:
         stop(0)
         return GLib.SOURCE_REMOVE
 
-    warning = blank_warning(delay, _idle_delay(Gio))
+    warning = blank_warning(delay, idle_delay(Gio))
     if warning:
         log.warning(warning)
     watcher.start()

@@ -8,7 +8,7 @@ import pytest
 
 from lampyris import __version__
 from lampyris.cli import main
-from lampyris.watch.gnome import Watcher, blank_warning, self_command
+from lampyris.watch.gnome import Watcher, blank_warning, idle_delay, self_command
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -126,6 +126,36 @@ def test_monitor_vanishing_stops_the_watcher(setup, caplog):
 )
 def test_blank_warning(delay, idle_delay, warned):
     assert (blank_warning(delay, idle_delay) is not None) == warned
+
+
+class FakeGio:
+    """Just what idle_delay() uses of Gio: a schema source and Settings."""
+
+    def __init__(self, keys):
+        self.keys = keys  # None: no schema
+        self.SettingsSchemaSource = self
+        self.Settings = self
+
+    def get_default(self):
+        return self
+
+    def lookup(self, _schema, _recursive):
+        return None if self.keys is None else self
+
+    def has_key(self, key):
+        return key in self.keys
+
+    def new(self, _schema):
+        return self
+
+    def get_value(self, key):
+        value = self.keys[key]
+        return type("Variant", (), {"unpack": lambda _self: value})()
+
+
+@pytest.mark.parametrize(("keys", "seconds"), [({"idle-delay": 600}, 600), ({}, 0), (None, 0)])
+def test_idle_delay(keys, seconds):
+    assert idle_delay(FakeGio(keys)) == seconds
 
 
 def test_self_command_runs_this_lampyris(tmp_path):
