@@ -75,7 +75,6 @@ class Watcher:
         self.stop = stop
         self.delay = delay
         self.level = level  # None: every dim reads the settings file
-        self.generation = 0  # replies from a vanished monitor are ignored
         self.idle_id: int | None = None
         self.active_id: int | None = None
         self.dimmed = False  # a dim ran and no activity was seen since
@@ -85,13 +84,7 @@ class Watcher:
         self.spawn(["restore"])
 
     def appeared(self) -> None:
-        self.generation += 1
-        self.idle_id = self.active_id = None
-        generation = self.generation
-
         def done(watch_id: int | None, error: str | None) -> None:
-            if generation != self.generation:
-                return
             if watch_id is None:
                 log.error("cannot add the idle watch: %s", error)
                 self.stop(1)
@@ -102,12 +95,10 @@ class Watcher:
         self.monitor.add_idle_watch(self.delay * 1000, done)
 
     def vanished(self) -> None:
-        self.generation += 1
-        self.idle_id = self.active_id = None
-        log.warning("%s left the session bus, waiting for it", BUS_NAME)
-        if self.dimmed:
-            # Activity can no longer be seen: do not leave the screens dimmed
-            self._restore()
+        # Activity can no longer be seen: leave, which restores the brightness;
+        # systemd starts the watcher again (Restart=on-failure)
+        log.error("%s left the session bus, exiting", BUS_NAME)
+        self.stop(1)
 
     def fired(self, watch_id: int) -> None:
         if watch_id == self.idle_id:
@@ -121,11 +112,8 @@ class Watcher:
         if self.dimmed:
             return  # the active watch is already requested
         self.dimmed = True
-        generation = self.generation
 
         def done(watch_id: int | None, error: str | None) -> None:
-            if generation != self.generation:
-                return
             if watch_id is None:
                 log.error("cannot add the activity watch, restoring now: %s", error)
                 self._restore()
@@ -222,15 +210,13 @@ def run(delay: int, level: int | None) -> int:
 
     mutter = Mutter()
     watcher = Watcher(mutter, spawn, stop, delay, level)
-    subscription = 0
 
     def on_signal(_connection, _sender, _path, _interface, _signal, params, *_user_data) -> None:
         watcher.fired(params.unpack()[0])
 
     def appeared(connection, _name, owner: str) -> None:
-        nonlocal subscription
         mutter.connection = connection
-        subscription = connection.signal_subscribe(
+        connection.signal_subscribe(
             owner,
             INTERFACE,
             "WatchFired",
@@ -241,14 +227,10 @@ def run(delay: int, level: int | None) -> int:
         )
         watcher.appeared()
 
-    def vanished(connection, _name) -> None:
-        nonlocal subscription
-        if not subscription:
-            return
-        if connection is not None:
-            connection.signal_unsubscribe(subscription)
-        subscription = 0
-        watcher.vanished()
+    def vanished(_connection, _name) -> None:
+        # Also called at start while Mutter is not there yet: then keep waiting
+        if mutter.connection is not None:
+            watcher.vanished()
 
     def on_stop_signal() -> bool:
         stop(0)

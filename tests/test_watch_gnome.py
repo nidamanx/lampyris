@@ -111,35 +111,13 @@ def test_failed_active_watch_restores_at_once(setup):
     assert len(monitor.active) == 2
 
 
-def test_monitor_vanishing_while_dimmed_restores(setup):
-    watcher, monitor, spawned, _ = setup
+def test_monitor_vanishing_stops_the_watcher(setup, caplog):
+    watcher, monitor, _, stopped = setup
     appear(watcher, monitor)
     watcher.fired(7)
-    monitor.active[-1](8, None)
     watcher.vanished()
-    assert spawned[-1] == ["restore"]
-    watcher.fired(8)
-    assert spawned.count(["restore"]) == 1
-
-
-def test_monitor_vanishing_while_not_dimmed_runs_nothing(setup):
-    watcher, monitor, spawned, _ = setup
-    appear(watcher, monitor)
-    watcher.vanished()
-    assert spawned == []
-
-
-def test_replies_from_a_vanished_monitor_are_ignored(setup):
-    watcher, monitor, spawned, _ = setup
-    watcher.appeared()
-    stale = monitor.idle[-1][1]
-    watcher.vanished()
-    appear(watcher, monitor, idle_id=20)
-    stale(7, None)
-    watcher.fired(7)
-    assert spawned == []
-    watcher.fired(20)
-    assert spawned == [["dim"]]
+    assert stopped == [1]
+    assert "left the session bus, exiting" in caplog.text
 
 
 @pytest.mark.parametrize(
