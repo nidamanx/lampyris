@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# XDG autostart entry for X11 sessions; scripts/install.sh --xss-lock writes the full
+# path of lampyris-xss-lock in Exec
+[Desktop Entry]
+Type=Application
+Name=Lampyris
+Comment=Dim the screens when the session is idle
+Exec=lampyris-xss-lock
+NotShowIn=GNOME;
+Terminal=false
+NoDisplay=true

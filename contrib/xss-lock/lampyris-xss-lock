@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Dims the screens when an X11 session is idle, through xss-lock and the X screen saver:
+# lampyris dim after the delay set in Lampyris, lampyris restore on activity.
+set -euo pipefail
+
+# Largest cycle the X server accepts (INT16): the "locker" phase, which ends the dim,
+# then starts only after about nine hours without activity
+MAX_X_SECONDS=32767
+
+usage() {
+  cat <<USAGE
+Usage: lampyris-xss-lock [-h]
+
+Runs xss-lock in the foreground: after the delay set in Lampyris without activity
+the screens are dimmed, and restored at the first activity. Sets the X screen saver
+timeout to that delay, without blanking (xset s). Starts with lampyris restore, in case a previous
+session ended while dimmed. Needs an X11 session, xss-lock and xset.
+USAGE
+}
+
+error() {
+  echo "lampyris-xss-lock: error: $*" >&2
+  exit 1
+}
+
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# Installed next to the lampyris launcher, which may not be on the session's PATH
+lampyris=${self%/*}/lampyris
+[[ -x $lampyris ]] || lampyris=lampyris
+
+# Single quotes as understood by xss-lock's parser (g_shell_parse_argv)
+quote() {
+  local s=${1//\'/\'\\\'\'}
+  printf "'%s'" "$s"
+}
+
+notify() {
+  local sleeper=""
+  # SIGHUP: activity; SIGTERM: xss-lock starts the locker or exits. The restore starts
+  # after the dim, so it wins even while the dim is still running
+  # shellcheck disable=SC2317  # invoked by the trap
+  finish() {
+    [[ -z $sleeper ]] || kill "$sleeper" 2>/dev/null || true
+    "$lampyris" restore || true
+    exit 0
+  }
+  trap finish HUP TERM INT
+  "$lampyris" dim &
+  wait $! || true
+  sleep infinity &
+  sleeper=$!
+  wait "$sleeper" || true
+}
+
+case ${1-} in
+  -h | --help) usage; exit 0 ;;
+  --notify) notify; exit 0 ;;
+  "") ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+[[ ${XDG_SESSION_TYPE-} != wayland ]] \
+  || error "this is a Wayland session: xss-lock only sees X11 activity"
+[[ -n ${DISPLAY-} ]] || error "no X display (DISPLAY is not set)"
+command -v xss-lock >/dev/null \
+  || error "xss-lock not found (Debian, Ubuntu: sudo apt install xss-lock)"
+command -v xset >/dev/null \
+  || error "xset not found (Debian, Ubuntu: sudo apt install x11-xserver-utils)"
+
+delay=$("$lampyris" config --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["delay"])')
+(( delay <= MAX_X_SECONDS )) \
+  || error "delay $delay is longer than the X screen saver allows ($MAX_X_SECONDS seconds)"
+
+"$lampyris" restore || true
+# noblank and noexpose: the X server sends the screen saver events but leaves the
+# screen as it is; with blanking it would turn black, without noexpose the windows
+# would be covered by the background
+xset s "$delay" "$MAX_X_SECONDS" s noblank s noexpose
+# The locker is mandatory for xss-lock; "true" ends at once, and starting it ends the
+# notifier, which restores. --ignore-sleep: suspend is not a reason to restore
+exec xss-lock --ignore-sleep -n "$(quote "$self") --notify" -- true
