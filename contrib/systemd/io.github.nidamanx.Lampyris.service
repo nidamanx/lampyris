@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Dims the screens when GNOME is idle. Install for the current user:
-#   cp lampyris-gnome.service ~/.config/systemd/user/
+#   cp io.github.nidamanx.Lampyris.service ~/.config/systemd/user/
 #   systemctl --user daemon-reload
-#   systemctl --user enable --now lampyris-gnome.service
-# Logs: journalctl --user -u lampyris-gnome.service
+#   systemctl --user enable --now io.github.nidamanx.Lampyris.service
+# Logs: journalctl --user -u io.github.nidamanx.Lampyris.service
 # Settings: ~/.config/lampyris/config.toml; after changing delay, restart the unit:
-#   systemctl --user restart lampyris-gnome.service
+#   systemctl --user restart io.github.nidamanx.Lampyris.service
 
 [Unit]
 Description=Lampyris: dim the screens when GNOME is idle

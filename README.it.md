@@ -114,12 +114,12 @@ Per avviarlo a ogni sessione, installa il servizio utente di systemd:
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp contrib/systemd/lampyris-gnome.service ~/.config/systemd/user/
+cp contrib/systemd/io.github.nidamanx.Lampyris.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now lampyris-gnome.service
+systemctl --user enable --now io.github.nidamanx.Lampyris.service
 ```
 
-I suoi messaggi: `journalctl --user -u lampyris-gnome.service`.
+I suoi messaggi: `journalctl --user -u io.github.nidamanx.Lampyris.service`.
 
 L'attenuazione di GNOME abbassa solo lo schermo integrato, a metà del ritardo dello
 schermo nero. Disattivala, così gli schermi li abbassa solo Lampyris: Impostazioni →
@@ -145,7 +145,7 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
 
 - `delay`: secondi di inattività prima di abbassare. Lo usa il watcher di GNOME: dopo
-  averlo cambiato, esegui `systemctl --user restart lampyris-gnome.service`.
+  averlo cambiato, esegui `systemctl --user restart io.github.nidamanx.Lampyris.service`.
 - `level`: luminosità durante l'abbassamento, in % del massimo di ogni schermo (1–100).
   Vale dal successivo abbassamento. Uno schermo già più scuro di questo livello resta
   com'è.

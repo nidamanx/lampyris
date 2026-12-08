@@ -113,12 +113,12 @@ To start it with every session, install the systemd user service:
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp contrib/systemd/lampyris-gnome.service ~/.config/systemd/user/
+cp contrib/systemd/io.github.nidamanx.Lampyris.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now lampyris-gnome.service
+systemctl --user enable --now io.github.nidamanx.Lampyris.service
 ```
 
-Its messages: `journalctl --user -u lampyris-gnome.service`.
+Its messages: `journalctl --user -u io.github.nidamanx.Lampyris.service`.
 
 GNOME's own dimming lowers only the built-in screen, at half of the screen blank delay.
 Turn it off, so that only Lampyris dims the screens: Settings → Power → Dim Screen (the
@@ -142,7 +142,7 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
 
 - `delay`: seconds of inactivity before dimming. The GNOME watcher uses it: after
-  changing it, run `systemctl --user restart lampyris-gnome.service`.
+  changing it, run `systemctl --user restart io.github.nidamanx.Lampyris.service`.
 - `level`: brightness while dimmed, in % of each screen's maximum (1–100). It applies
   from the next dim. A screen already darker than this level is left as it is.
 - The options `--level` and `--delay` take precedence over the file. A wrong value is
