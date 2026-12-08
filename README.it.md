@@ -4,22 +4,25 @@
 
 [![Licenza: AGPL v3+](https://img.shields.io/badge/License-AGPL_v3%2B-blue.svg)](LICENSE)
 ![Linux](https://img.shields.io/badge/Linux-DDC%2FCI_%C2%B7_backlight-informational)
+[![Internet](https://img.shields.io/badge/internet-no_access-brightgreen.svg)](#funzioni)
 
 > *Lampyris* (latino): la lucciola. La sua luce si attenua e si riaccende piano:
 > così fa lo schermo, che si abbassa quando non lo usi e torna normale appena riprendi.
 
-Lampyris abbassa la luminosità degli schermi dopo un periodo di inattività e la riporta
-al valore di prima appena torni a usare il computer. Uno schermo meno luminoso consuma
-meno e, sui pannelli OLED, usura meno i pixel; serve anche come avviso che lo schermo sta
-per spegnersi. Funziona sia con i **monitor esterni** (tramite **DDC/CI**) sia con lo
-**schermo integrato** del portatile (tramite la retroilluminazione del kernel).
+Lampyris abbassa la luminosità dei monitor e dello schermo del portatile su Linux dopo un
+periodo di inattività, e la riporta al valore di prima appena torni a usare il computer.
+Uno schermo meno luminoso consuma meno e, sui pannelli OLED, usura meno i pixel; serve
+anche come avviso che lo schermo sta per spegnersi. Funziona sia con i **monitor
+esterni** (tramite **DDC/CI**) sia con lo **schermo integrato** del portatile (tramite la
+retroilluminazione del kernel).
 
 ## Perché
 
 Gli ambienti grafici che abbassano la luminosità prima di spegnere lo schermo lo fanno
-tramite la retroilluminazione del kernel, che ha solo lo schermo integrato del
-portatile (l'attenuazione di GNOME, per esempio, lascia com'è il monitor esterno). I monitor esterni cambiano luminosità solo tramite DDC/CI. Lampyris
-abbassa allo stesso modo tutti gli schermi collegati, esterni e integrati.
+tramite la retroilluminazione del kernel, che ha solo lo schermo integrato del portatile
+(l'attenuazione di GNOME, per esempio, lascia com'è il monitor esterno). I monitor
+esterni cambiano luminosità solo tramite DDC/CI. Lampyris abbassa allo stesso modo tutti
+gli schermi collegati, esterni e integrati.
 
 ## Funzioni
 
@@ -73,14 +76,19 @@ non serve l'utente root.
    descritto sotto e lo avvia.
 
    Il codice va in `~/.local/lib/lampyris/` e `~/.local/bin/lampyris` è un breve
-   programma di avvio che lo esegue. Eseguire di nuovo `scripts/install.sh` sostituisce
-   l'installazione e riavvia il servizio per GNOME, se è in esecuzione.
+   programma di avvio che lo esegue.
 
    `~/.local/bin` deve essere nel tuo `PATH`: su Debian viene aggiunto all'accesso se la
    cartella esiste, quindi dopo averla creata esci e rientra una volta.
 
+Per aggiornare: esegui `git pull` nella cartella clonata, poi di nuovo
+`scripts/install.sh`. Sostituisce l'installazione e riavvia il servizio per GNOME, se è
+in esecuzione.
+
 Per disinstallare: esegui `scripts/install.sh -u` (ferma e toglie anche il servizio per
-GNOME), poi cancella `~/.config/lampyris/` e `~/.local/state/lampyris/`.
+GNOME), poi cancella `~/.config/lampyris/` e `~/.local/state/lampyris/`. Su GNOME, se
+avevi disattivato l'attenuazione di GNOME (vedi sotto), riattivala con
+`gsettings reset org.gnome.settings-daemon.plugins.power idle-dim`.
 
 ## Uso
 
@@ -130,7 +138,7 @@ GNOME controlla la luminosità dello schermo), oppure questo comando:
 gsettings set org.gnome.settings-daemon.plugins.power idle-dim false
 ```
 
-L'attesa deve essere più breve del tempo dopo cui GNOME spegne lo schermo
+L'impostazione `delay` deve essere più breve del tempo dopo cui GNOME spegne lo schermo
 (Impostazioni → Energia → Risparmio energetico → «Schermo nero automatico», «Ritardo»;
 `gsettings get org.gnome.desktop.session idle-delay` lo mostra in secondi); altrimenti
 il watcher scrive un avviso nei suoi messaggi.
@@ -150,8 +158,8 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 - `level`: luminosità durante l'abbassamento, in % del massimo di ogni schermo (1–100).
   Vale dal successivo abbassamento. Uno schermo già più scuro di questo livello resta
   com'è.
-- Le opzioni `--level` e `--delay` hanno la precedenza sul file. Un valore sbagliato
-  viene segnalato e sostituito dal suo predefinito.
+- Le opzioni hanno la precedenza sul file: `--level` di `dim` e `watch`, `--delay` di
+  `watch`. Un valore sbagliato nel file viene segnalato e sostituito dal suo predefinito.
 
 ## Ambienti supportati
 
@@ -163,6 +171,15 @@ Negli altri ambienti, qualunque programma che esegue un comando dopo un tempo se
 attività e un altro alla ripresa dell'attività può eseguire `lampyris dim` e
 `lampyris restore`. Lo spegnimento dello schermo resta all'ambiente grafico o a quel
 programma.
+
+## Limiti noti
+
+- Provato solo su GNOME 48 su Wayland, con Debian 13.
+- Un monitor senza DDC/CI, o con DDC/CI spento nel suo menu, non viene abbassato:
+  Lampyris cambia la luminosità hardware e non mette mai un filtro sull'immagine.
+- Dopo aver cambiato `delay` bisogna riavviare il watcher di GNOME (vedi Impostazioni).
+- `ddcutil` può scrivere nel journal righe come `Device /dev/i2c-21 lacks R/W permissions`
+  per bus che non sono monitor: sono innocue.
 
 ## Licenza ed esclusione di responsabilità
 

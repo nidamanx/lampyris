@@ -4,23 +4,23 @@
 
 [![License: AGPL v3+](https://img.shields.io/badge/License-AGPL_v3%2B-blue.svg)](LICENSE)
 ![Linux](https://img.shields.io/badge/Linux-DDC%2FCI_%C2%B7_backlight-informational)
+[![Internet](https://img.shields.io/badge/internet-no_access-brightgreen.svg)](#features)
 
 > *Lampyris* (Latin): the firefly. Its light softly dims and comes back:
 > so does the screen, dimming when you are away and back to normal as soon as you return.
 
-Lampyris dims your screens after a period of inactivity and restores the previous
-brightness as soon as you use the computer again. A dimmer screen uses less power and, on
-OLED panels, wears the pixels less; it is also a warning that the screen is about to turn
-off. It works with **external monitors** (through **DDC/CI**) and with the laptop's
-**built-in screen** (through the kernel backlight).
+Lampyris dims the brightness of your monitors and laptop screen on Linux after a period
+of inactivity, and restores it as soon as you use the computer again. A dimmer screen
+uses less power and, on OLED panels, wears the pixels less; it is also a warning that the
+screen is about to turn off. It works with **external monitors** (through **DDC/CI**) and
+with the laptop's **built-in screen** (through the kernel backlight).
 
 ## Why
 
 Desktop environments that dim the screen before turning it off do it through the kernel
 backlight, which only the laptop's built-in screen has (GNOME's dimming, for example,
-leaves external monitors as they are). External monitors change
-brightness only through DDC/CI. Lampyris dims every connected screen, external and
-built-in, in the same way.
+leaves external monitors as they are). External monitors change brightness only through
+DDC/CI. Lampyris dims every connected screen, external and built-in, in the same way.
 
 ## Features
 
@@ -74,14 +74,18 @@ needed.
    described below and starts it.
 
    The code goes to `~/.local/lib/lampyris/`, and `~/.local/bin/lampyris` is a short
-   launcher that runs it. Running `scripts/install.sh` again replaces the installation
-   and restarts the GNOME service if it is running.
+   launcher that runs it.
 
    `~/.local/bin` must be in your `PATH`: on Debian it is added at login when the
    directory exists, so log out and in once after creating it.
 
+To update: run `git pull` in the cloned directory, then `scripts/install.sh` again. It
+replaces the installation and restarts the GNOME service if it is running.
+
 To uninstall: run `scripts/install.sh -u` (it also stops and removes the GNOME
-service), then delete `~/.config/lampyris/` and `~/.local/state/lampyris/`.
+service), then delete `~/.config/lampyris/` and `~/.local/state/lampyris/`. On GNOME, if
+you turned off GNOME's own dimming (see below), turn it back on with
+`gsettings reset org.gnome.settings-daemon.plugins.power idle-dim`.
 
 ## Usage
 
@@ -128,9 +132,10 @@ switch is shown only when GNOME controls the screen brightness), or this command
 gsettings set org.gnome.settings-daemon.plugins.power idle-dim false
 ```
 
-The delay must be shorter than the time after which GNOME turns the screen off (in
-Settings, under Power; `gsettings get org.gnome.desktop.session idle-delay` shows it in
-seconds); otherwise the watcher writes a warning in its messages.
+The `delay` setting must be shorter than the time after which GNOME turns the screen off
+(Settings → Power → Automatic Screen Blank;
+`gsettings get org.gnome.desktop.session idle-delay` shows it in seconds); otherwise the
+watcher writes a warning in its messages.
 
 ## Settings
 
@@ -146,8 +151,8 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
   `systemctl --user restart io.github.nidamanx.Lampyris.service`.
 - `level`: brightness while dimmed, in % of each screen's maximum (1–100). It applies
   from the next dim. A screen already darker than this level is left as it is.
-- The options `--level` and `--delay` take precedence over the file. A wrong value is
-  reported and replaced by its default.
+- The options take precedence over the file: `--level` of `dim` and `watch`, `--delay`
+  of `watch`. A wrong value in the file is reported and replaced by its default.
 
 ## Supported environments
 
@@ -158,6 +163,15 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 In other environments, any program that runs a command after a time without activity
 and another one when activity resumes can run `lampyris dim` and `lampyris restore`.
 Turning the screen off stays with the desktop environment or with that program.
+
+## Known limitations
+
+- Tested only on GNOME 48 on Wayland, with Debian 13.
+- A monitor without DDC/CI, or with DDC/CI turned off in its menu, is not dimmed:
+  Lampyris changes the hardware brightness and never puts a filter on the image.
+- After changing `delay`, the GNOME watcher must be restarted (see Settings).
+- `ddcutil` may write lines such as `Device /dev/i2c-21 lacks R/W permissions` in the
+  journal for buses that are not monitors: they are harmless.
 
 ## License and disclaimer
 
