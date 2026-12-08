@@ -88,6 +88,7 @@ GNOME), poi cancella `~/.config/lampyris/` e `~/.local/state/lampyris/`.
 $ lampyris status
 intel_backlight [backlight]: 2000/4882
 BenQ EX240 (bus 11) [ddc]: 80/100
+settings: dim to 20 % after 300 s (5 min) of inactivity
 $ lampyris dim
 intel_backlight: 2000 -> 976
 BenQ EX240 (bus 11): 80 -> 20
@@ -100,8 +101,8 @@ BenQ EX240 (bus 11): 20 -> 80
   nuovo non cambia niente e tiene i valori salvati.
 - `lampyris restore` riporta la luminosità salvata. Se durante l'abbassamento hai
   cambiato a mano la luminosità di uno schermo, quello schermo resta com'è.
-- `lampyris status` mostra tutti gli schermi; `lampyris status --json` dà le stesse
-  informazioni per gli script.
+- `lampyris status` mostra tutti gli schermi e le impostazioni in uso;
+  `lampyris status --json` dà le stesse informazioni per gli script.
 - `lampyris --help` e `lampyris COMANDO --help` elencano le opzioni.
 
 Codici di uscita: 0 fatto, 1 errore su almeno uno schermo (gli altri vengono gestiti),

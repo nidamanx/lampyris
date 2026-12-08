@@ -68,9 +68,11 @@ def parse_level(value: object) -> int:
 
 
 def format_delay(seconds: int) -> str:
-    if seconds % 60:
+    """Seconds, and minutes when there is at least one: "330 s (5 min 30 s)"."""
+    minutes, rest = divmod(seconds, 60)
+    if not minutes:
         return f"{seconds} s"
-    return f"{seconds // 60} min"
+    return f"{seconds} s ({minutes} min{f' {rest} s' if rest else ''})"
 
 
 def load(file: Path | None = None) -> Config:

@@ -54,6 +54,7 @@ def test_dim_restore_status(fake_ddcutil, fake_backlight, state_home, capsys):
     assert main(["status", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["schema"] == 1
+    assert data["settings"] == {"delay": 300, "level": 40}
     benq = next(s for s in data["screens"] if s["backend"] == "ddc")
     assert benq == {
         "key": "ddc:serial:FAKE00001",
@@ -68,7 +69,9 @@ def test_dim_restore_status(fake_ddcutil, fake_backlight, state_home, capsys):
     }
 
     assert main(["status"]) == 0
-    assert "BenQ EX240 (bus 11) [ddc]: 40/100, dimmed (saved 80)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "BenQ EX240 (bus 11) [ddc]: 40/100, dimmed (saved 80)" in out
+    assert out.endswith("settings: dim to 40 % after 300 s (5 min) of inactivity\n")
 
     assert main(["restore"]) == 0
     assert fake_ddcutil.display(11)["brightness"] == 80

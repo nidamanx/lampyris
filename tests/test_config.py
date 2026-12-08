@@ -31,7 +31,8 @@ def test_parse_level_rejects(value):
 
 
 @pytest.mark.parametrize(
-    ("seconds", "text"), [(300, "5 min"), (60, "1 min"), (20, "20 s"), (90, "90 s")]
+    ("seconds", "text"),
+    [(300, "300 s (5 min)"), (60, "60 s (1 min)"), (20, "20 s"), (90, "90 s (1 min 30 s)")],
 )
 def test_format_delay(seconds, text):
     assert config.format_delay(seconds) == text

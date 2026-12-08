@@ -49,7 +49,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     _add_level(commands.add_parser("dim", help="lower the brightness of every screen"))
     commands.add_parser("restore", help="bring back the brightness saved by dim")
-    status = commands.add_parser("status", help="show every screen and its saved brightness")
+    status = commands.add_parser(
+        "status", help="show every screen, its saved brightness and the settings"
+    )
     status.add_argument("--json", action="store_true", help="machine-readable output")
     watcher = commands.add_parser(
         "watch", help="run dim and restore by itself, following the desktop's idle state"
@@ -79,9 +81,18 @@ def _finish(report: core.Report) -> int:
     return EXIT_ERROR if report.errors else EXIT_OK
 
 
-def _print_status(screens: list[core.ScreenStatus], report: core.Report, as_json: bool) -> None:
+def _print_status(
+    screens: list[core.ScreenStatus],
+    report: core.Report,
+    settings: config.Config,
+    as_json: bool,
+) -> None:
     if as_json:
-        data = {"schema": STATUS_SCHEMA, "screens": [asdict(s) for s in screens]}
+        data = {
+            "schema": STATUS_SCHEMA,
+            "settings": asdict(settings),
+            "screens": [asdict(s) for s in screens],
+        }
         print(json.dumps(data, indent=2))
         return
     for line in report.lines:
@@ -90,6 +101,10 @@ def _print_status(screens: list[core.ScreenStatus], report: core.Report, as_json
         current = f"{s.current}/{s.maximum}" if s.current is not None else "unreadable"
         dimmed = f", dimmed (saved {s.saved})" if s.dimmed else ""
         print(f"{s.name} [{s.backend}]: {current}{dimmed}")
+    print(
+        f"settings: dim to {settings.level} % after {config.format_delay(settings.delay)}"
+        " of inactivity"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -119,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
             report = core.restore(store, process_start())
         else:
             screens, report = core.status(store)
-            _print_status(screens, report, args.json)
+            _print_status(screens, report, config.load(), args.json)
             report.lines.clear()
     except core.NoScreens as exc:
         print(f"lampyris: {exc}", file=sys.stderr)
