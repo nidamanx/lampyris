@@ -48,7 +48,8 @@ built-in, in the same way.
 
 ## Installation
 
-Lampyris is one executable file, installed for your user only: no root needed.
+Lampyris is installed for your user only, as plain Python files you can read: no root
+needed.
 
 1. External monitors only: install `ddcutil`. On Debian:
 
@@ -59,20 +60,22 @@ Lampyris is one executable file, installed for your user only: no root needed.
    Then restart the computer, so that the `i2c-dev` module is loaded and your user can
    access the monitors. Check with `ddcutil detect`.
 
-2. Build Lampyris from the source code and copy it to `~/.local/bin`:
+2. Install Lampyris from the source code:
 
    ```bash
    git clone https://github.com/nidamanx/lampyris.git
    cd lampyris
-   scripts/build.sh
-   install -D -m 755 dist/lampyris ~/.local/bin/lampyris
+   scripts/install.sh
    lampyris --version
    ```
+
+   The code goes to `~/.local/lib/lampyris/`, and `~/.local/bin/lampyris` is a short
+   launcher that runs it. Running `scripts/install.sh` again replaces the installation.
 
    `~/.local/bin` must be in your `PATH`: on Debian it is added at login when the
    directory exists, so log out and in once after creating it.
 
-To uninstall: delete `~/.local/bin/lampyris`, `~/.config/lampyris/`,
+To uninstall: run `scripts/install.sh -u`, then delete `~/.config/lampyris/`,
 `~/.local/state/lampyris/` and, on GNOME, the service described below.
 
 ## Usage

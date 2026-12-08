@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Settings of the development tools only: Lampyris is distributed as one executable
-# file built by scripts/build.sh, not as a Python package.
+# Settings of the development tools only: Lampyris is installed by scripts/install.sh,
+# not as a Python package.
 
 [tool.ruff]
 target-version = "py311"

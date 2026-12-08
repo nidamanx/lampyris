@@ -158,9 +158,11 @@ def test_self_command_runs_this_lampyris(tmp_path):
     assert result.stdout == f"lampyris {__version__}\n"
 
 
-def test_self_command_from_the_single_file(tmp_path):
-    out = tmp_path / "lampyris"
-    subprocess.run([ROOT / "scripts" / "build.sh", "-o", out], check=True, capture_output=True)
+def test_self_command_from_the_installed_files(tmp_path):
+    subprocess.run(
+        [ROOT / "scripts" / "install.sh", "-p", tmp_path], check=True, capture_output=True
+    )
+    lib = tmp_path / "lib" / "lampyris"
     code = (
         "import os, subprocess, sys\n"
         "from lampyris.watch.gnome import self_command\n"
@@ -169,7 +171,7 @@ def test_self_command_from_the_single_file(tmp_path):
     )
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     result = subprocess.run(
-        [sys.executable, "-c", f"import sys; sys.path.insert(0, {str(out)!r})\n{code}"],
+        [sys.executable, "-c", f"import sys; sys.path.insert(0, {str(lib)!r})\n{code}"],
         env=env,
         cwd=tmp_path,
         capture_output=True,

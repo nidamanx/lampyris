@@ -41,8 +41,8 @@ class IdleMonitor(Protocol):
 def self_command(*args: str) -> tuple[list[str], dict[str, str]]:
     """Command and extra environment that run this same lampyris.
 
-    Works from a source tree and from the single file: the directory or archive that
-    holds the package goes first on PYTHONPATH.
+    Works from a source tree and from an installed copy: the directory that holds the
+    package goes first on PYTHONPATH.
     """
     root = str(Path(lampyris.__file__).parent.parent)
     path = os.pathsep.join(p for p in (root, os.environ.get("PYTHONPATH")) if p)

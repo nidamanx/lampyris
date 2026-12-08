@@ -59,7 +59,7 @@ jobs:
       - name: Tests
         run: .venv/bin/pytest
 
-  build:
+  install:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,7 +69,7 @@ jobs:
       - name: Versions agree
         run: scripts/check-version.sh
 
-      - name: Single-file build
+      - name: Install and run
         run: |
-          scripts/build.sh
-          dist/lampyris --version
+          scripts/install.sh -p "$RUNNER_TEMP/local"
+          "$RUNNER_TEMP/local/bin/lampyris" --version

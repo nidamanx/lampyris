@@ -47,8 +47,8 @@ abbassa allo stesso modo tutti gli schermi collegati, esterni e integrati.
 
 ## Installazione
 
-Lampyris è un unico file eseguibile, installato solo per il tuo utente: non serve
-l'utente root.
+Lampyris si installa solo per il tuo utente, come semplici file Python che puoi leggere:
+non serve l'utente root.
 
 1. Solo per i monitor esterni: installa `ddcutil`. Su Debian:
 
@@ -59,20 +59,23 @@ l'utente root.
    Poi riavvia il computer, così il modulo `i2c-dev` viene caricato e il tuo utente può
    accedere ai monitor. Verifica con `ddcutil detect`.
 
-2. Costruisci Lampyris dal codice sorgente e copialo in `~/.local/bin`:
+2. Installa Lampyris dal codice sorgente:
 
    ```bash
    git clone https://github.com/nidamanx/lampyris.git
    cd lampyris
-   scripts/build.sh
-   install -D -m 755 dist/lampyris ~/.local/bin/lampyris
+   scripts/install.sh
    lampyris --version
    ```
+
+   Il codice va in `~/.local/lib/lampyris/` e `~/.local/bin/lampyris` è un breve
+   programma di avvio che lo esegue. Eseguire di nuovo `scripts/install.sh` sostituisce
+   l'installazione.
 
    `~/.local/bin` deve essere nel tuo `PATH`: su Debian viene aggiunto all'accesso se la
    cartella esiste, quindi dopo averla creata esci e rientra una volta.
 
-Per disinstallare: cancella `~/.local/bin/lampyris`, `~/.config/lampyris/`,
+Per disinstallare: esegui `scripts/install.sh -u`, poi cancella `~/.config/lampyris/`,
 `~/.local/state/lampyris/` e, su GNOME, il servizio descritto sotto.
 
 ## Uso

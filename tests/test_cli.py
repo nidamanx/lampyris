@@ -136,12 +136,18 @@ def test_concurrent_dim_then_restore(fake_ddcutil, fake_backlight, state_home):
     assert Store(state_home).load().screens == {}
 
 
-def test_single_file_build(tmp_path):
-    out = tmp_path / "lampyris"
-    subprocess.run([ROOT / "scripts" / "build.sh", "-o", out], check=True, capture_output=True)
-    result = subprocess.run([out, "--version"], capture_output=True, text=True)
+def test_install_and_uninstall(tmp_path):
+    install = ROOT / "scripts" / "install.sh"
+    subprocess.run([install, "-p", tmp_path], check=True, capture_output=True)
+    launcher = tmp_path / "bin" / "lampyris"
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    result = subprocess.run([launcher, "--version"], env=env, capture_output=True, text=True)
     assert result.returncode == 0
     assert result.stdout == f"lampyris {__version__}\n"
 
-    result = subprocess.run([out, "--no-such-option"], capture_output=True, text=True)
+    result = subprocess.run([launcher, "--no-such-option"], env=env, capture_output=True)
     assert result.returncode == 2
+
+    subprocess.run([install, "-u", "-p", tmp_path], check=True, capture_output=True)
+    assert not launcher.exists()
+    assert not (tmp_path / "lib" / "lampyris").exists()
