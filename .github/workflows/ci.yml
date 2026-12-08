@@ -78,3 +78,14 @@ jobs:
           mkdir "$RUNNER_TEMP/home"
           HOME="$RUNNER_TEMP/home" scripts/install.sh
           "$RUNNER_TEMP/home/.local/bin/lampyris" --version
+
+      # The same files the Release workflow publishes, installed as the README says
+      - name: Release files, installed from the tarball
+        run: |
+          scripts/build-release.sh
+          (cd dist && sha256sum -c SHA256SUMS)
+          tar -xzf dist/lampyris-*.tar.gz -C "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/home-tar"
+          cd "$RUNNER_TEMP"/lampyris-*/
+          HOME="$RUNNER_TEMP/home-tar" scripts/install.sh
+          "$RUNNER_TEMP/home-tar/.local/bin/lampyris" --version
