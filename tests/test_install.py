@@ -11,6 +11,7 @@ from lampyris import __version__
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
 UNIT = "io.github.nidamanx.Lampyris.service"
+DESKTOP = "io.github.nidamanx.Lampyris.desktop"
 
 
 @pytest.fixture
@@ -121,7 +122,57 @@ def test_reinstall_without_a_user_session_does_not_ask_to_enable(home):
     assert "enable" not in result.stderr
 
 
+def xss_paths(home):
+    return home / ".local" / "bin" / "lampyris-xss-lock", home / ".config" / "autostart" / DESKTOP
+
+
+def exec_line(autostart):
+    return next(line for line in autostart.read_text().splitlines() if line.startswith("Exec="))
+
+
+def test_xss_lock_installs_the_script_and_the_autostart_entry(home):
+    home, env = home
+    result = install(env, "--xss-lock")
+    assert result.returncode == 0, result.stderr
+    script, autostart = xss_paths(home)
+    assert script.read_bytes() == (ROOT / "contrib" / "xss-lock" / "lampyris-xss-lock").read_bytes()
+    assert os.access(script, os.X_OK)
+    assert exec_line(autostart) == f'Exec="{script}"'
+    assert "NotShowIn=GNOME;" in autostart.read_text().splitlines()
+    assert not Path(env["FAKE_SYSTEMCTL_LOG"]).exists()
+
+    result = install(env, "-u")
+    assert result.returncode == 0, result.stderr
+    assert not script.exists()
+    assert not autostart.exists()
+
+
+def test_autostart_exec_is_escaped(tmp_path, home):
+    _, env = home
+    odd = tmp_path / 'a "b" $c %d'
+    odd.mkdir()
+    env["HOME"] = str(odd)
+    assert install(env, "--xss-lock").returncode == 0
+    script, autostart = xss_paths(odd)
+    escaped = str(script).replace('"', '\\\\"').replace("$", "\\\\$").replace("%", "%%")
+    assert exec_line(autostart) == f'Exec="{escaped}"'
+
+
+def test_reinstall_updates_the_script_but_not_a_removed_autostart_entry(home):
+    home, env = home
+    assert install(env, "--xss-lock").returncode == 0
+    script, autostart = xss_paths(home)
+    script.write_text("old\n")
+    autostart.unlink()
+
+    assert install(env).returncode == 0
+    assert script.read_bytes() == (ROOT / "contrib" / "xss-lock" / "lampyris-xss-lock").read_bytes()
+    assert not autostart.exists()
+
+
 def test_usage_errors(home):
     _, env = home
     assert install(env, "--gnome", "-u").returncode == 2
+    assert install(env, "--gnome", "--xss-lock").returncode == 2
+    assert install(env, "--xss-lock", "-u").returncode == 2
     assert install(env, "--xfce").returncode == 2

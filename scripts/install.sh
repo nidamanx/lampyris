@@ -2,41 +2,50 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Installs Lampyris for the current user, as plain readable files: the package in
 # ~/.local/lib/lampyris and a short launcher in ~/.local/bin/lampyris. With --gnome,
-# also the systemd user unit of the GNOME watcher, enabled and started.
+# also the systemd user unit of the GNOME watcher, enabled and started; with --xss-lock,
+# the X11 adapter and its autostart entry.
 set -euo pipefail
 
 UNIT=io.github.nidamanx.Lampyris.service
+DESKTOP=io.github.nidamanx.Lampyris.desktop
 
 usage() {
   cat <<USAGE
-Usage: scripts/install.sh [-h] [--gnome | -u]
+Usage: scripts/install.sh [-h] [--gnome | --xss-lock | -u]
 
-  --gnome  also install $UNIT, which dims the screens when
-           GNOME is idle, and start it now and at every login
-  -u       uninstall, the unit included; settings and saved state are kept
+  --gnome     also install $UNIT, which dims the screens when
+              GNOME is idle, and start it now and at every login
+  --xss-lock  also install lampyris-xss-lock, which dims the screens when an X11
+              session is idle (XFCE, i3 and many others), started at every login
+  -u          uninstall, unit and autostart entry included; settings and saved
+              state are kept
 
 Installing again replaces the previous installation; an installed unit is updated
-and restarted if it is running.
+and restarted if it is running, an installed lampyris-xss-lock is updated.
 USAGE
 }
 
 gnome=0
+xss=0
 uninstall=0
 for arg in "$@"; do
   case $arg in
     -h | --help) usage; exit 0 ;;
     --gnome) gnome=1 ;;
+    --xss-lock) xss=1 ;;
     -u | --uninstall) uninstall=1 ;;
     *) usage >&2; exit 2 ;;
   esac
 done
-(( gnome && uninstall )) && { usage >&2; exit 2; }
+(( gnome + xss + uninstall > 1 )) && { usage >&2; exit 2; }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 lib="$HOME/.local/lib/lampyris"
 bin="$HOME/.local/bin/lampyris"
 unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 unit="$unit_dir/$UNIT"
+xss_bin="$HOME/.local/bin/lampyris-xss-lock"
+autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$DESKTOP"
 
 user_systemctl() { systemctl --user "$@" >/dev/null 2>&1; }
 
@@ -47,6 +56,10 @@ if (( uninstall )); then
     rm -f -- "$unit" "$unit_dir"/*.wants/"$UNIT"
     user_systemctl daemon-reload || true
     echo "removed $unit"
+  fi
+  if [[ -f $autostart || -f $xss_bin ]]; then
+    rm -f -- "$autostart" "$xss_bin"
+    echo "removed $xss_bin and $autostart; a running one stops at logout"
   fi
   rm -rf -- "$lib" "$lib.new" "$lib.old"
   rm -f -- "$bin"
@@ -83,6 +96,36 @@ sys.exit(main())
 EOF
 chmod 755 "$bin"
 echo "installed $bin"
+
+if (( xss )) || [[ -f $xss_bin ]]; then
+  install -m 755 "$root/contrib/xss-lock/lampyris-xss-lock" "$xss_bin"
+  echo "installed $xss_bin"
+fi
+# An autostart entry removed by the user is not brought back by an update
+if (( xss )) || [[ -f $autostart ]]; then
+  mkdir -p "$(dirname "$autostart")"
+  # Exec gets the full path, quoted and escaped as the Desktop Entry spec requires
+  python3 - "$root/contrib/xss-lock/$DESKTOP" "$autostart" "$xss_bin" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+source, target, program = sys.argv[1:]
+quoted = '"' + re.sub(r'(["`$\\])', r"\\\1", program) + '"'
+value = quoted.replace("\\", "\\\\").replace("%", "%%")
+lines = [
+    f"Exec={value}" if line.startswith("Exec=") else line
+    for line in Path(source).read_text().splitlines()
+]
+Path(target).write_text("\n".join(lines) + "\n")
+PY
+  echo "installed $autostart"
+  if (( xss )); then
+    command -v xss-lock >/dev/null \
+      || echo "warning: lampyris-xss-lock needs xss-lock (Debian, Ubuntu: sudo apt install xss-lock)" >&2
+    echo "lampyris-xss-lock starts at the next login; to start it now: lampyris-xss-lock &"
+  fi
+fi
 
 (( gnome )) || [[ -f $unit ]] || exit 0
 
