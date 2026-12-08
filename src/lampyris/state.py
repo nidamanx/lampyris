@@ -81,15 +81,29 @@ def is_superseded(start: Start, last: Start | None) -> bool:
     return last is not None and last.boot_id == start.boot_id and last.ticks > start.ticks
 
 
+def _is_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _decode(data: object) -> State:
+    """State from parsed JSON; ValueError or TypeError for anything unexpected."""
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
         raise ValueError("unknown format")
-    screens = {key: Saved(**value) for key, value in data["screens"].items()}
+    raw = data.get("screens")
+    if not isinstance(raw, dict) or not all(isinstance(v, dict) for v in raw.values()):
+        raise ValueError("screens is not a table of screens")
+    screens = {key: Saved(**value) for key, value in raw.items()}
     for saved in screens.values():
+        if saved.backend not in ("ddc", "backlight") or not isinstance(saved.address, str):
+            raise ValueError("unknown screen")
         for name in ("original", "dimmed", "maximum"):
-            if not isinstance(getattr(saved, name), int):
+            if not _is_int(getattr(saved, name)):
                 raise ValueError(f"{name} is not an integer")
-    last = Start(**data["last"]) if data.get("last") is not None else None
+    last = data.get("last")
+    if last is not None:
+        last = Start(**last)
+        if not isinstance(last.boot_id, str) or not _is_int(last.ticks):
+            raise ValueError("last command start is not valid")
     return State(screens, last)
 
 
@@ -113,7 +127,7 @@ class Store:
             return State()
         try:
             return _decode(json.loads(text))
-        except (ValueError, KeyError, TypeError) as exc:
+        except (ValueError, TypeError) as exc:
             # Keep the damaged file for the user instead of overwriting it
             aside = self.path.with_name(f"{STATE_FILE}.bad-{datetime.now(UTC):%Y%m%dT%H%M%S}")
             self.path.replace(aside)

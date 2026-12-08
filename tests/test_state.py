@@ -106,6 +106,18 @@ def test_directory_created_private(tmp_path):
         '{"schema": 1, "screens": {"k": {"backend": "ddc"}}}',
         '{"schema": 1, "screens": {"k": {"backend": "ddc", "address": "1", '
         '"original": "80", "dimmed": 40, "maximum": 100, "time": "t"}}}',
+        '{"schema": 1, "screens": {"k": {"backend": "hdmi", "address": "1", '
+        '"original": 80, "dimmed": 40, "maximum": 100, "time": "t"}}}',
+        '{"schema": 1, "screens": {"k": {"backend": "ddc", "address": 1, '
+        '"original": 80, "dimmed": 40, "maximum": 100, "time": "t"}}}',
+        '{"schema": 1}',
+        '{"schema": 1, "screens": []}',
+        '{"schema": 1, "screens": {"k": 5}}',
+        '{"schema": 1, "screens": {}, "last": []}',
+        '{"schema": 1, "screens": {}, "last": {"boot_id": "b"}}',
+        '{"schema": 1, "screens": {}, "last": {"boot_id": "b", "ticks": "5"}}',
+        '{"schema": 1, "screens": {}, "last": {"boot_id": "b", "ticks": true}}',
+        "[]",
     ],
 )
 def test_damaged_file_is_kept_aside(tmp_path, content, caplog):
@@ -116,6 +128,16 @@ def test_damaged_file_is_kept_aside(tmp_path, content, caplog):
     (aside,) = tmp_path.glob("state.json.bad-*")
     assert aside.read_text() == content
     assert "state file unreadable" in caplog.text
+
+
+def test_damaged_last_start_does_not_block_commands(tmp_path):
+    store = Store(tmp_path)
+    store.path.write_text(
+        json.dumps({"schema": 1, "screens": {}, "last": {"boot_id": BOOT, "ticks": "5"}})
+    )
+    with store.transaction(Start(BOOT, 10)) as state:
+        assert state == State()
+    assert store.load().last == Start(BOOT, 10)
 
 
 def test_superseded_command_does_nothing(tmp_path):
