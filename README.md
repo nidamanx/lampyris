@@ -102,8 +102,8 @@ BenQ EX240 (bus 11): 20 -> 80
   Running it again changes nothing and keeps the saved values.
 - `lampyris restore` brings back the saved brightness. If you changed a screen's
   brightness by hand while it was dimmed, that screen is left as it is.
-- `lampyris status` shows every screen and the settings in use; `lampyris status --json`
-  gives the same information for scripts.
+- `lampyris status` shows every screen and the values of `config.toml` (or the
+  defaults); `lampyris status --json` gives the same information for scripts.
 - `lampyris --help` and `lampyris COMMAND --help` list the options.
 
 Exit codes: 0 done, 1 an error on at least one screen (the others are handled), 2 wrong
