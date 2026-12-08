@@ -30,8 +30,9 @@ DDC/CI. Lampyris dims every connected screen, external and built-in, in the same
   inactivity can run.
 - On GNOME it detects inactivity by itself and respects requests not to go idle: no
   dimming while a video is playing.
-- Two settings: the brightness while dimmed (default: 20 % of each screen's maximum) and
-  the inactivity before dimming (default: 300 seconds).
+- Two settings, changed with `lampyris config`: the brightness while dimmed (default:
+  20 % of each screen's maximum) and the inactivity before dimming (default: 300
+  seconds).
 - The original brightness is saved to a file. The GNOME watcher restores it when it
   stops, and, after a crash, as soon as it starts again. A brightness changed by hand
   while dimmed is left as it is.
@@ -108,6 +109,7 @@ BenQ EX240 (bus 11): 20 -> 80
   brightness by hand while it was dimmed, that screen is left as it is.
 - `lampyris status` shows every screen and the values of `config.toml` (or the
   defaults); `lampyris status --json` gives the same information for scripts.
+- `lampyris config` shows the settings and changes them (see Settings).
 - `lampyris --help` and `lampyris COMMAND --help` list the options.
 
 Exit codes: 0 done, 1 an error on at least one screen (the others are handled), 2 wrong
@@ -139,9 +141,20 @@ watcher writes a warning in its messages.
 
 ## Settings
 
-Optional file `~/.config/lampyris/config.toml`:
+Two settings, changed with `lampyris config`:
+
+```console
+$ lampyris config --delay 120 --level 30
+saved to /home/user/.config/lampyris/config.toml: dim to 30 % after 120 s (2 min) of inactivity
+lampyris: the GNOME watcher reads delay when it starts: systemctl --user restart io.github.nidamanx.Lampyris.service
+```
+
+Without options it shows the current values (`--json` for scripts). It writes the
+optional file `~/.config/lampyris/config.toml`, which can also be edited by hand; the
+command rewrites the whole file, so comments added by hand are not kept:
 
 ```toml
+# Lampyris settings, rewritten by `lampyris config`
 delay = 300   # seconds of inactivity before dimming (1-86400)
 level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```

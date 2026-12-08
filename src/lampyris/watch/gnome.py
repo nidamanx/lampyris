@@ -24,6 +24,7 @@ BUS_NAME = "org.gnome.Mutter.IdleMonitor"
 OBJECT_PATH = "/org/gnome/Mutter/IdleMonitor/Core"
 INTERFACE = "org.gnome.Mutter.IdleMonitor"
 SESSION_SCHEMA = "org.gnome.desktop.session"
+SERVICE = "io.github.nidamanx.Lampyris.service"  # contrib/systemd, installed by --gnome
 STOP_TIMEOUT = 60  # seconds; restore retries a sleeping monitor for about 6 s
 
 WatchDone = Callable[[int | None, str | None], None]

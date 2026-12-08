@@ -5,11 +5,12 @@
     level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 
 A missing file means the defaults. A mistake in it is reported and replaced by the
-default, so a typo never stops a dim.
+default, so a typo never stops a dim. `lampyris config` rewrites the whole file.
 """
 
 import logging
 import os
+import tempfile
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,6 +63,36 @@ def format_delay(seconds: int) -> str:
     if not minutes:
         return f"{seconds} s"
     return f"{seconds} s ({minutes} min{f' {rest} s' if rest else ''})"
+
+
+def describe(settings: Config) -> str:
+    return f"dim to {settings.level} % after {format_delay(settings.delay)} of inactivity"
+
+
+def render(settings: Config) -> str:
+    """The settings file's text."""
+    return (
+        "# Lampyris settings, rewritten by `lampyris config`\n"
+        f"{f'delay = {settings.delay}':<14}"
+        f"# seconds of inactivity before dimming (1-{MAX_DELAY})\n"
+        f"{f'level = {settings.level}':<14}"
+        "# brightness while dimmed, % of each screen's maximum (1-100)\n"
+    )
+
+
+def save(settings: Config, file: Path | None = None) -> Path:
+    """Write the whole file atomically: a reader never sees half of it."""
+    file = file or path()
+    file.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=file.parent, prefix=f".{FILE}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(render(settings))
+        os.replace(tmp, file)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+    return file
 
 
 def load(file: Path | None = None) -> Config:

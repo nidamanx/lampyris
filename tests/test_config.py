@@ -76,3 +76,18 @@ def test_unknown_key_is_reported(config_home, caplog):
     write(config_home, "ratio = 0.5\n")
     assert config.load() == config.Config()
     assert "unknown setting 'ratio' ignored" in caplog.text
+
+
+def test_save_writes_a_file_that_load_reads_back(config_home):
+    file = config.save(config.Config(delay=120, level=35))
+    assert file == config_home / "config.toml"
+    assert config.load() == config.Config(delay=120, level=35)
+    assert [p.name for p in config_home.iterdir()] == ["config.toml"]  # no temporary left
+
+
+def test_save_replaces_the_whole_file(config_home):
+    write(config_home, "# my note\nlevel = 50\n")
+    config.save(config.Config(level=50))
+    text = (config_home / "config.toml").read_text()
+    assert "my note" not in text
+    assert text == config.render(config.Config(level=50))

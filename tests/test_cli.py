@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from lampyris import __version__
+from lampyris import __version__, config
 from lampyris.cli import main
 from lampyris.state import Start, Store, process_start
 
@@ -137,3 +137,35 @@ def test_concurrent_dim_then_restore(fake_ddcutil, fake_backlight, state_home):
     assert fake_ddcutil.display(11)["brightness"] == 80
     assert fake_backlight.brightness("intel_backlight") == 1982
     assert Store(state_home).load().screens == {}
+
+
+def test_config_shows_the_defaults_without_a_file(config_home, capsys):
+    assert main(["config"]) == 0
+    assert capsys.readouterr().out == config.render(config.Config())
+    assert not (config_home / "config.toml").exists()
+
+
+def test_config_saves_new_values(config_home, capsys):
+    assert main(["config", "--delay", "120", "--level", "30"]) == 0
+    out, err = capsys.readouterr()
+    assert out.startswith("saved to ")
+    assert out.endswith("dim to 30 % after 120 s (2 min) of inactivity\n")
+    assert "systemctl --user restart io.github.nidamanx.Lampyris.service" in err
+    assert config.load() == config.Config(delay=120, level=30)
+
+
+def test_config_level_only_keeps_the_delay_and_gives_no_restart_advice(config_home, capsys):
+    assert main(["config", "--delay", "90"]) == 0
+    capsys.readouterr()
+    assert main(["config", "--level", "10", "--json"]) == 0
+    out, err = capsys.readouterr()
+    assert json.loads(out) == {"delay": 90, "level": 10}
+    assert err == ""
+
+
+@pytest.mark.parametrize("argv", [["config", "--level", "0"], ["config", "--delay", "5m"]])
+def test_config_usage_errors(argv, config_home):
+    with pytest.raises(SystemExit) as exc:
+        main(argv)
+    assert exc.value.code == 2
+    assert not (config_home / "config.toml").exists()

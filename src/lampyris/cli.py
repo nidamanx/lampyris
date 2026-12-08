@@ -5,7 +5,7 @@ import argparse
 import json
 import logging
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from lampyris import __version__, config, core
 from lampyris.state import Store, process_start
@@ -74,6 +74,22 @@ def build_parser() -> argparse.ArgumentParser:
         f"(default: the settings file, else {config.DELAY})",
     )
     _add_level(watcher)
+    settings = commands.add_parser(
+        "config", help="show the settings file, or change it with --delay and --level"
+    )
+    settings.add_argument(
+        "--delay",
+        type=_argument(config.parse_delay),
+        metavar="SECONDS",
+        help=f"seconds of inactivity before dimming (1-{config.MAX_DELAY})",
+    )
+    settings.add_argument(
+        "--level",
+        type=_argument(config.parse_level),
+        metavar="PERCENT",
+        help="brightness while dimmed, %% of each screen's maximum (1-100)",
+    )
+    settings.add_argument("--json", action="store_true", help="machine-readable output")
     return parser
 
 
@@ -105,10 +121,35 @@ def _print_status(
         current = f"{s.current}/{s.maximum}" if s.current is not None else "unreadable"
         dimmed = f", dimmed (saved {s.saved})" if s.dimmed else ""
         print(f"{s.name} [{s.backend}]: {current}{dimmed}")
-    print(
-        f"settings: dim to {settings.level} % after {config.format_delay(settings.delay)}"
-        " of inactivity"
-    )
+    print(f"settings: {config.describe(settings)}")
+
+
+def _config(args: argparse.Namespace) -> int:
+    current = config.load()
+    changes = {key: getattr(args, key) for key in ("delay", "level")}
+    changes = {key: value for key, value in changes.items() if value is not None}
+    settings = replace(current, **changes)
+    if changes:
+        try:
+            file = config.save(settings)
+        except OSError as exc:
+            print(f"lampyris: cannot write the settings file: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+    if args.json:
+        print(json.dumps(asdict(settings), indent=2))
+    elif changes:
+        print(f"saved to {file}: {config.describe(settings)}")
+    else:
+        print(config.render(settings), end="")
+    if settings.delay != current.delay:
+        # Advice, not a result: stderr keeps --json output clean
+        sys.stdout.flush()
+        print(
+            "lampyris: the GNOME watcher reads delay when it starts: "
+            f"systemctl --user restart {gnome.SERVICE}",
+            file=sys.stderr,
+        )
+    return EXIT_OK
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -118,6 +159,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         parser.print_help(sys.stderr)
         return EXIT_USAGE
+    if args.command == "config":
+        return _config(args)
     if args.command == "watch":
         logging.getLogger().setLevel(logging.INFO)
         settings = config.load()

@@ -32,8 +32,9 @@ gli schermi collegati, esterni e integrati.
   rilevare l'inattività può eseguire.
 - Su GNOME rileva da solo l'inattività e rispetta i programmi che la bloccano: niente
   abbassamento mentre è in riproduzione un video.
-- Due impostazioni: la luminosità durante l'abbassamento (predefinita: 20 % del massimo
-  di ogni schermo) e l'inattività prima di abbassare (predefinita: 300 secondi).
+- Due impostazioni, da cambiare con `lampyris config`: la luminosità durante
+  l'abbassamento (predefinita: 20 % del massimo di ogni schermo) e l'inattività prima di
+  abbassare (predefinita: 300 secondi).
 - La luminosità originale viene salvata in un file. Il watcher di GNOME la ripristina
   quando si ferma e, dopo un crash, appena riparte. Una luminosità cambiata a mano
   durante l'abbassamento resta com'è.
@@ -111,6 +112,7 @@ BenQ EX240 (bus 11): 20 -> 80
   cambiato a mano la luminosità di uno schermo, quello schermo resta com'è.
 - `lampyris status` mostra tutti gli schermi e i valori di `config.toml` (o quelli
   predefiniti); `lampyris status --json` dà le stesse informazioni per gli script.
+- `lampyris config` mostra le impostazioni e le cambia (vedi Impostazioni).
 - `lampyris --help` e `lampyris COMANDO --help` elencano le opzioni.
 
 Codici di uscita: 0 fatto, 1 errore su almeno uno schermo (gli altri vengono gestiti),
@@ -145,9 +147,20 @@ il watcher scrive un avviso nei suoi messaggi.
 
 ## Impostazioni
 
-File facoltativo `~/.config/lampyris/config.toml`:
+Due impostazioni, da cambiare con `lampyris config`:
+
+```console
+$ lampyris config --delay 120 --level 30
+saved to /home/user/.config/lampyris/config.toml: dim to 30 % after 120 s (2 min) of inactivity
+lampyris: the GNOME watcher reads delay when it starts: systemctl --user restart io.github.nidamanx.Lampyris.service
+```
+
+Senza opzioni mostra i valori attuali (`--json` per gli script). Scrive il file
+facoltativo `~/.config/lampyris/config.toml`, che si può anche modificare a mano; il
+comando riscrive tutto il file, quindi i commenti aggiunti a mano non restano:
 
 ```toml
+# Lampyris settings, rewritten by `lampyris config`
 delay = 300   # seconds of inactivity before dimming (1-86400)
 level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
