@@ -19,6 +19,8 @@ RestartSec=5
 # SIGTERM to the watcher only: it restores the brightness before exiting, and a dim or
 # restore already running is not cut short
 KillMode=mixed
+# Neither the watcher nor ddcutil and busctl need setuid programs
+NoNewPrivileges=yes
 
 [Install]
 WantedBy=graphical-session.target
