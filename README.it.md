@@ -24,6 +24,26 @@ tramite la retroilluminazione del kernel, che ha solo lo schermo integrato del p
 esterni cambiano luminosità solo tramite DDC/CI. Lampyris abbassa allo stesso modo tutti
 gli schermi collegati, esterni e integrati.
 
+---
+
+## Indice
+
+- [Funzioni](#funzioni)
+- [Requisiti](#requisiti)
+- [Installazione](#installazione)
+  - [Aggiornamento](#aggiornamento)
+  - [Disinstallazione](#disinstallazione)
+- [Uso](#uso)
+- [GNOME](#gnome)
+- [X11: XFCE, i3 e altri](#x11-xfce-i3-e-altri)
+- [Wayland: sway, labwc, Hyprland e altri](#wayland-sway-labwc-hyprland-e-altri)
+- [Impostazioni](#impostazioni)
+- [Ambienti supportati](#ambienti-supportati)
+- [Limiti noti](#limiti-noti)
+- [Licenza ed esclusione di responsabilità](#licenza-ed-esclusione-di-responsabilità)
+
+---
+
 ## Funzioni
 
 - Luminosità hardware, non un filtro sull'immagine: DDC/CI (`ddcutil`) per i monitor
@@ -61,47 +81,102 @@ gli schermi collegati, esterni e integrati.
 ## Installazione
 
 Lampyris si installa solo per il tuo utente, come semplici file Python che puoi leggere:
-non serve l'utente root.
+l'utente root serve solo per i pacchetti di sistema.
 
-1. Solo per i monitor esterni: installa `ddcutil`. Su Debian:
+1. Scopri il tuo ambiente grafico e il tipo di sessione:
 
    ```bash
-   sudo apt install ddcutil
+   echo $XDG_CURRENT_DESKTOP $XDG_SESSION_TYPE
    ```
 
-   Poi riavvia il computer, così il modulo `i2c-dev` viene caricato e il tuo utente può
-   accedere ai monitor. Verifica con `ddcutil detect`.
+   Per esempio `GNOME wayland` oppure `XFCE x11`.
 
-2. Installa Lampyris dal codice sorgente:
+2. Installa i pacchetti che servono, con `git` per scaricare Lampyris e `ddcutil` per i
+   monitor esterni:
+
+   | Ambiente | Pacchetti (Debian) | Opzione di installazione |
+   |---|---|---|
+   | GNOME (il risultato contiene `GNOME`) | `python3-gi` | `--gnome` |
+   | qualunque altro, su X11 | `xss-lock x11-xserver-utils` | `--xss-lock` |
+   | qualunque altro, su Wayland | `swayidle` | `--swayidle` |
+
+   Per esempio, su XFCE:
+
+   ```bash
+   sudo apt install git ddcutil xss-lock x11-xserver-utils
+   ```
+
+   Dopo aver installato `ddcutil`, riavvia il computer, così il modulo `i2c-dev` viene
+   caricato e il tuo utente può accedere ai monitor. Verifica con `ddcutil detect`.
+
+3. Scarica Lampyris e installalo con l'opzione del tuo ambiente:
 
    ```bash
    git clone https://github.com/nidamanx/lampyris.git
    cd lampyris
-   scripts/install.sh
-   lampyris --version
+   scripts/install.sh --xss-lock    # oppure --gnome, oppure --swayidle
    ```
 
-   Su GNOME usa invece `scripts/install.sh --gnome`: installa anche il servizio
-   descritto sotto e lo avvia. Sugli ambienti X11 usa `scripts/install.sh --xss-lock`:
-   installa anche `lampyris-xss-lock`, descritto sotto, avviato a ogni accesso. Sui
-   compositor Wayland usa `scripts/install.sh --swayidle`: installa anche
-   `lampyris-swayidle`, descritto sotto.
+   Tieni questa cartella: serve per aggiornare e per disinstallare. Il codice va in
+   `~/.local/lib/lampyris/` e `~/.local/bin/lampyris` è un breve programma di avvio che
+   lo esegue.
 
-   Il codice va in `~/.local/lib/lampyris/` e `~/.local/bin/lampyris` è un breve
-   programma di avvio che lo esegue.
+4. Completa per il tuo ambiente:
+   - GNOME: il servizio è già in esecuzione; disattiva l'attenuazione di GNOME (vedi
+     GNOME).
+   - X11: esci e rientra; da allora `lampyris-xss-lock` parte a ogni accesso (vedi X11).
+   - Wayland: aggiungi `lampyris-swayidle` alla configurazione di avvio del compositor,
+     poi esci e rientra (vedi Wayland).
 
-   `~/.local/bin` deve essere nel tuo `PATH`: su Debian viene aggiunto all'accesso se la
-   cartella esiste, quindi dopo averla creata esci e rientra una volta.
+5. Verifica con `lampyris --version`. Se il comando non viene trovato, `~/.local/bin`
+   non è ancora nel tuo `PATH`: su Debian viene aggiunto all'accesso se la cartella
+   esiste, quindi esci e rientra una volta.
 
-Per aggiornare: esegui `git pull` nella cartella clonata, poi di nuovo
-`scripts/install.sh`. Sostituisce l'installazione, riavvia il servizio per GNOME, se è
-in esecuzione, e aggiorna `lampyris-xss-lock` e `lampyris-swayidle`, se sono installati.
+Senza opzioni, `scripts/install.sh` installa solo il comando `lampyris`, per un tuo
+programma che rileva l'inattività (vedi Ambienti supportati).
 
-Per disinstallare: esegui `scripts/install.sh -u` (ferma e toglie anche il servizio per
-GNOME, e toglie `lampyris-xss-lock` con la sua voce di avvio automatico e
-`lampyris-swayidle`), poi cancella `~/.config/lampyris/` e `~/.local/state/lampyris/`.
-Su GNOME, se avevi disattivato l'attenuazione di GNOME (vedi sotto), riattivala con
-`gsettings reset org.gnome.settings-daemon.plugins.power idle-dim`.
+### Aggiornamento
+
+Nella cartella clonata durante l'installazione:
+
+```bash
+git pull
+scripts/install.sh
+```
+
+Se quella cartella non c'è più, clonala di nuovo come al passo 3 ed esegui
+`scripts/install.sh`. L'opzione non serve: l'installazione viene sostituita, e il
+servizio per GNOME, `lampyris-xss-lock` o `lampyris-swayidle` installati in precedenza
+vengono aggiornati; impostazioni e stato salvato restano. Il servizio per GNOME viene
+riavviato subito; `lampyris-xss-lock` e `lampyris-swayidle` usano la nuova versione dal
+successivo accesso.
+
+### Disinstallazione
+
+1. Nella cartella clonata durante l'installazione (clonala di nuovo se non c'è più):
+
+   ```bash
+   scripts/install.sh -u
+   ```
+
+   Toglie Lampyris, ferma e toglie il servizio per GNOME, e toglie `lampyris-xss-lock`
+   con la sua voce di avvio automatico e `lampyris-swayidle`. Un `lampyris-xss-lock` o
+   `lampyris-swayidle` già in esecuzione si ferma all'uscita dalla sessione.
+2. Con `lampyris-swayidle`, togli la sua riga dalla configurazione del compositor; con
+   `hypridle`, togli il listener di Lampyris da `hypridle.conf`.
+3. Cancella le impostazioni e lo stato salvato:
+
+   ```bash
+   rm -rf ~/.config/lampyris ~/.local/state/lampyris
+   ```
+
+4. Su GNOME, se avevi disattivato l'attenuazione di GNOME, riattivala:
+
+   ```bash
+   gsettings reset org.gnome.settings-daemon.plugins.power idle-dim
+   ```
+
+5. Cancella la cartella clonata.
 
 ## Uso
 

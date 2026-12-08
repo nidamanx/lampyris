@@ -22,6 +22,26 @@ backlight, which only the laptop's built-in screen has (GNOME's dimming, for exa
 leaves external monitors as they are). External monitors change brightness only through
 DDC/CI. Lampyris dims every connected screen, external and built-in, in the same way.
 
+---
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+  - [Updating](#updating)
+  - [Uninstalling](#uninstalling)
+- [Usage](#usage)
+- [GNOME](#gnome)
+- [X11: XFCE, i3 and others](#x11-xfce-i3-and-others)
+- [Wayland: sway, labwc, Hyprland and others](#wayland-sway-labwc-hyprland-and-others)
+- [Settings](#settings)
+- [Supported environments](#supported-environments)
+- [Known limitations](#known-limitations)
+- [License and disclaimer](#license-and-disclaimer)
+
+---
+
 ## Features
 
 - Hardware brightness, not a filter on the image: DDC/CI (`ddcutil`) for external
@@ -57,49 +77,101 @@ DDC/CI. Lampyris dims every connected screen, external and built-in, in the same
 
 ## Installation
 
-Lampyris is installed for your user only, as plain Python files you can read: no root
-needed.
+Lampyris is installed for your user only, as plain Python files you can read: root is
+needed only for the system packages.
 
-1. External monitors only: install `ddcutil`. On Debian:
+1. Find your desktop and session type:
 
    ```bash
-   sudo apt install ddcutil
+   echo $XDG_CURRENT_DESKTOP $XDG_SESSION_TYPE
    ```
 
-   Then restart the computer, so that the `i2c-dev` module is loaded and your user can
-   access the monitors. Check with `ddcutil detect`.
+   For example `GNOME wayland` or `XFCE x11`.
 
-2. Install Lampyris from the source code:
+2. Install the packages it needs, with `git` to download Lampyris and `ddcutil` for
+   external monitors:
+
+   | Desktop | Packages (Debian) | Install option |
+   |---|---|---|
+   | GNOME (the output contains `GNOME`) | `python3-gi` | `--gnome` |
+   | any other, on X11 | `xss-lock x11-xserver-utils` | `--xss-lock` |
+   | any other, on Wayland | `swayidle` | `--swayidle` |
+
+   For example, on XFCE:
+
+   ```bash
+   sudo apt install git ddcutil xss-lock x11-xserver-utils
+   ```
+
+   After installing `ddcutil`, restart the computer, so that the `i2c-dev` module is
+   loaded and your user can access the monitors. Check with `ddcutil detect`.
+
+3. Download Lampyris and install it with the option of your desktop:
 
    ```bash
    git clone https://github.com/nidamanx/lampyris.git
    cd lampyris
-   scripts/install.sh
-   lampyris --version
+   scripts/install.sh --xss-lock    # or --gnome, or --swayidle
    ```
 
-   On GNOME, use `scripts/install.sh --gnome` instead: it also installs the service
-   described below and starts it. On X11 desktops, use `scripts/install.sh --xss-lock`:
-   it also installs `lampyris-xss-lock`, described below, started at every login. On
-   Wayland compositors, use `scripts/install.sh --swayidle`: it also installs
-   `lampyris-swayidle`, described below.
+   Keep this directory: it is used to update and to uninstall. The code goes to
+   `~/.local/lib/lampyris/`, and `~/.local/bin/lampyris` is a short launcher that runs
+   it.
 
-   The code goes to `~/.local/lib/lampyris/`, and `~/.local/bin/lampyris` is a short
-   launcher that runs it.
+4. Finish for your desktop:
+   - GNOME: the service is already running; turn off GNOME's own dimming (see GNOME).
+   - X11: log out and in; `lampyris-xss-lock` then starts at every login (see X11).
+   - Wayland: add `lampyris-swayidle` to the compositor's startup configuration, then
+     log out and in (see Wayland).
 
-   `~/.local/bin` must be in your `PATH`: on Debian it is added at login when the
-   directory exists, so log out and in once after creating it.
+5. Check with `lampyris --version`. If the command is not found, `~/.local/bin` is not
+   in your `PATH` yet: on Debian it is added at login when the directory exists, so log
+   out and in once.
 
-To update: run `git pull` in the cloned directory, then `scripts/install.sh` again. It
-replaces the installation, restarts the GNOME service if it is running and updates
-`lampyris-xss-lock` and `lampyris-swayidle` if they are installed.
+Without an option, `scripts/install.sh` installs only the `lampyris` command, for a
+program of your own that detects inactivity (see Supported environments).
 
-To uninstall: run `scripts/install.sh -u` (it also stops and removes the GNOME
-service, and removes `lampyris-xss-lock` with its autostart entry and
-`lampyris-swayidle`), then delete `~/.config/lampyris/` and
-`~/.local/state/lampyris/`. On GNOME, if you turned off GNOME's own dimming (see
-below), turn it back on with
-`gsettings reset org.gnome.settings-daemon.plugins.power idle-dim`.
+### Updating
+
+In the directory cloned at installation:
+
+```bash
+git pull
+scripts/install.sh
+```
+
+If that directory is gone, clone it again as in step 3 and run `scripts/install.sh`.
+The option is not needed: the installation is replaced, and the GNOME service,
+`lampyris-xss-lock` or `lampyris-swayidle` installed before are updated; settings and
+saved state are kept. The GNOME service is restarted at once; `lampyris-xss-lock` and
+`lampyris-swayidle` use the new version from the next login.
+
+### Uninstalling
+
+1. In the directory cloned at installation (clone it again if it is gone):
+
+   ```bash
+   scripts/install.sh -u
+   ```
+
+   It removes Lampyris, stops and removes the GNOME service, and removes
+   `lampyris-xss-lock` with its autostart entry and `lampyris-swayidle`. A
+   `lampyris-xss-lock` or `lampyris-swayidle` already running stops at logout.
+2. With `lampyris-swayidle`, remove its line from the compositor's configuration; with
+   `hypridle`, remove the Lampyris listener from `hypridle.conf`.
+3. Delete the settings and the saved state:
+
+   ```bash
+   rm -rf ~/.config/lampyris ~/.local/state/lampyris
+   ```
+
+4. On GNOME, if you turned off GNOME's own dimming, turn it back on:
+
+   ```bash
+   gsettings reset org.gnome.settings-daemon.plugins.power idle-dim
+   ```
+
+5. Delete the cloned directory.
 
 ## Usage
 
