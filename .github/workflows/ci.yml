@@ -33,7 +33,7 @@ jobs:
       - name: Install the development tools
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install -r requirements-dev.txt
+          .venv/bin/pip install -r config/requirements-dev.txt
 
       - name: Lint
         run: .venv/bin/ruff check .
@@ -57,7 +57,7 @@ jobs:
       - name: Install the development tools
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install -r requirements-dev.txt
+          .venv/bin/pip install -r config/requirements-dev.txt
 
       - name: Tests
         run: .venv/bin/pytest

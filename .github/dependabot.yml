@@ -10,9 +10,10 @@ updates:
       github-actions:
         patterns:
           - "*"
-  # Development tools pinned in requirements-dev.txt (the program itself has no dependency)
+  # Development tools pinned in config/requirements-dev.txt (the program itself has no
+  # dependency)
   - package-ecosystem: pip
-    directory: /
+    directory: /config
     schedule:
       interval: monthly
     groups:
