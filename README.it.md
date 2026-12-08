@@ -32,6 +32,8 @@ gli schermi collegati, esterni e integrati.
   rilevare l'inattività può eseguire.
 - Su GNOME rileva da solo l'inattività e rispetta i programmi che la bloccano: niente
   abbassamento mentre è in riproduzione un video.
+- Sugli ambienti X11 (XFCE, i3, Openbox e molti altri) `lampyris-xss-lock` rileva
+  l'inattività tramite `xss-lock`.
 - Due impostazioni, da cambiare con `lampyris config`: la luminosità durante
   l'abbassamento (predefinita: 20 % del massimo di ogni schermo) e l'inattività prima di
   abbassare (predefinita: 300 secondi).
@@ -49,6 +51,8 @@ gli schermi collegati, esterni e integrati.
 - Per lo schermo integrato: un dispositivo in `/sys/class/backlight/` e systemd-logind,
   che permette di cambiarne la luminosità senza l'utente root.
 - Per il watcher di GNOME: i binding Python di GObject (`python3-gi` su Debian).
+- Per gli ambienti X11: `xss-lock` e `xset` (`xss-lock` e `x11-xserver-utils` su
+  Debian).
 
 ## Installazione
 
@@ -74,7 +78,8 @@ non serve l'utente root.
    ```
 
    Su GNOME usa invece `scripts/install.sh --gnome`: installa anche il servizio
-   descritto sotto e lo avvia.
+   descritto sotto e lo avvia. Sugli ambienti X11 usa `scripts/install.sh --xss-lock`:
+   installa anche `lampyris-xss-lock`, descritto sotto, avviato a ogni accesso.
 
    Il codice va in `~/.local/lib/lampyris/` e `~/.local/bin/lampyris` è un breve
    programma di avvio che lo esegue.
@@ -83,11 +88,11 @@ non serve l'utente root.
    cartella esiste, quindi dopo averla creata esci e rientra una volta.
 
 Per aggiornare: esegui `git pull` nella cartella clonata, poi di nuovo
-`scripts/install.sh`. Sostituisce l'installazione e riavvia il servizio per GNOME, se è
-in esecuzione.
+`scripts/install.sh`. Sostituisce l'installazione, riavvia il servizio per GNOME, se è
+in esecuzione, e aggiorna `lampyris-xss-lock`, se è installato.
 
 Per disinstallare: esegui `scripts/install.sh -u` (ferma e toglie anche il servizio per
-GNOME), poi cancella `~/.config/lampyris/` e `~/.local/state/lampyris/`. Su GNOME, se
+GNOME, e toglie `lampyris-xss-lock` con la sua voce di avvio automatico), poi cancella `~/.config/lampyris/` e `~/.local/state/lampyris/`. Su GNOME, se
 avevi disattivato l'attenuazione di GNOME (vedi sotto), riattivala con
 `gsettings reset org.gnome.settings-daemon.plugins.power idle-dim`.
 
@@ -145,6 +150,40 @@ L'impostazione `delay` deve essere più breve del tempo dopo cui GNOME spegne lo
 `gsettings get org.gnome.desktop.session idle-delay` lo mostra in secondi); altrimenti
 il watcher scrive un avviso nei suoi messaggi.
 
+## X11: XFCE, i3 e altri
+
+Non ancora provato dall'autore: le segnalazioni, nelle issue di questo repository, sono
+benvenute, sia che funzioni sia che no.
+
+`lampyris-xss-lock` esegue `xss-lock`, che segue il salvaschermo di X: dopo `delay`
+secondi senza attività esegue `lampyris dim`, e `lampyris restore` alla prima attività.
+Esegue anche `lampyris restore` all'avvio, nel caso la sessione precedente sia finita
+con gli schermi abbassati.
+
+`scripts/install.sh --xss-lock` lo installa in `~/.local/bin/` e aggiunge
+`~/.config/autostart/io.github.nidamanx.Lampyris.desktop`, che lo avvia a ogni accesso
+negli ambienti che seguono lo standard XDG di avvio automatico, come XFCE (non su GNOME,
+che ha il suo watcher). Con un window manager che non lo segue, come i3, avvialo dalla
+sua configurazione, per esempio `exec --no-startup-id ~/.local/bin/lampyris-xss-lock`.
+I suoi messaggi vanno dove la sessione scrive gli errori dei programmi, spesso
+`~/.xsession-errors`.
+
+- Imposta il timeout del salvaschermo di X a `delay` e ne spegne l'oscuramento
+  (`xset s noblank`, `xset s noexpose`): il salvaschermo di X non cambia più lo
+  schermo, e lo spegnimento dello schermo resta al DPMS (`xset dpms`) o al gestore
+  dell'energia dell'ambiente grafico. I programmi di blocco dello schermo che contano dal
+  salvaschermo di X, come light-locker, iniziano a contare da `delay`.
+- xfce4-screensaver imposta il timeout del salvaschermo di X al proprio ritardo: se è in
+  esecuzione, gli schermi vengono abbassati quando parte il salvaschermo.
+- xfce4-power-manager sospende il salvaschermo di X in modalità presentazione e mentre
+  un programma gli chiede di non considerare inattiva la sessione: in quei momenti
+  neanche Lampyris abbassa la luminosità.
+- xfce4-power-manager può anche abbassare da solo lo schermo integrato: disattivalo, in
+  modo che solo Lampyris abbassi gli schermi (Gestore dell'energia → Schermo → Riduzione
+  della luminosità → Riduci dopo: Mai, sia a batteria sia con l'alimentatore).
+- Qui `delay` può valere al massimo 32767 secondi, il timeout più lungo del salvaschermo
+  di X.
+
 ## Impostazioni
 
 Due impostazioni, da cambiare con `lampyris config`:
@@ -152,7 +191,7 @@ Due impostazioni, da cambiare con `lampyris config`:
 ```console
 $ lampyris config --delay 120 --level 30
 saved to /home/user/.config/lampyris/config.toml: dim to 30 % after 120 s (2 min) of inactivity
-lampyris: the GNOME watcher reads delay when it starts: systemctl --user restart io.github.nidamanx.Lampyris.service
+lampyris: delay is read when idle watching starts: on GNOME systemctl --user restart io.github.nidamanx.Lampyris.service; with lampyris-xss-lock at the next login
 ```
 
 Senza opzioni mostra i valori attuali (`--json` per gli script). Scrive il file
@@ -165,9 +204,10 @@ delay = 300   # seconds of inactivity before dimming (1-86400)
 level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
 
-- `delay`: secondi di inattività prima di abbassare (1–86400, un giorno). Lo usa il
-  watcher di GNOME: dopo averlo cambiato, esegui
-  `systemctl --user restart io.github.nidamanx.Lampyris.service`.
+- `delay`: secondi di inattività prima di abbassare (1–86400, un giorno). Il watcher di
+  GNOME e `lampyris-xss-lock` lo leggono all'avvio: dopo averlo cambiato, esegui
+  `systemctl --user restart io.github.nidamanx.Lampyris.service` su GNOME, oppure esci e
+  rientra con `lampyris-xss-lock`.
 - `level`: luminosità durante l'abbassamento, in % del massimo di ogni schermo (1–100).
   Vale dal successivo abbassamento. Uno schermo già più scuro di questo livello resta
   com'è.
@@ -180,6 +220,8 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 |---|---|---|
 | GNOME 48 su Wayland | integrato in Lampyris (`lampyris watch --backend gnome`) | Debian 13 |
 
+Ambienti X11 con `lampyris-xss-lock`: non ancora provati (vedi X11).
+
 Negli altri ambienti, qualunque programma che esegue un comando dopo un tempo senza
 attività e un altro alla ripresa dell'attività può eseguire `lampyris dim` e
 `lampyris restore`. Lo spegnimento dello schermo resta all'ambiente grafico o a quel
@@ -187,10 +229,12 @@ programma.
 
 ## Limiti noti
 
-- Provato solo su GNOME 48 su Wayland, con Debian 13.
+- Provato solo su GNOME 48 su Wayland, con Debian 13; `lampyris-xss-lock` non ancora
+  provato.
 - Un monitor senza DDC/CI, o con DDC/CI spento nel suo menu, non viene abbassato:
   Lampyris cambia la luminosità hardware e non mette mai un filtro sull'immagine.
-- Dopo aver cambiato `delay` bisogna riavviare il watcher di GNOME (vedi Impostazioni).
+- Dopo aver cambiato `delay` bisogna riavviare il watcher di GNOME, e
+  `lampyris-xss-lock` lo legge al successivo accesso (vedi Impostazioni).
 - `ddcutil` può scrivere nel journal righe come `Device /dev/i2c-21 lacks R/W permissions`
   per bus che non sono monitor: sono innocue.
 

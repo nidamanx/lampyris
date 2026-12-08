@@ -30,6 +30,8 @@ DDC/CI. Lampyris dims every connected screen, external and built-in, in the same
   inactivity can run.
 - On GNOME it detects inactivity by itself and respects requests not to go idle: no
   dimming while a video is playing.
+- On X11 desktops (XFCE, i3, Openbox and many others) `lampyris-xss-lock` detects
+  inactivity through `xss-lock`.
 - Two settings, changed with `lampyris config`: the brightness while dimmed (default:
   20 % of each screen's maximum) and the inactivity before dimming (default: 300
   seconds).
@@ -47,6 +49,8 @@ DDC/CI. Lampyris dims every connected screen, external and built-in, in the same
 - For the built-in screen: a device in `/sys/class/backlight/` and systemd-logind, which
   allows changing its brightness without root.
 - For the GNOME watcher: the Python bindings for GObject (`python3-gi` on Debian).
+- For X11 desktops: `xss-lock` and `xset` (`xss-lock` and `x11-xserver-utils` on
+  Debian).
 
 ## Installation
 
@@ -72,7 +76,8 @@ needed.
    ```
 
    On GNOME, use `scripts/install.sh --gnome` instead: it also installs the service
-   described below and starts it.
+   described below and starts it. On X11 desktops, use `scripts/install.sh --xss-lock`:
+   it also installs `lampyris-xss-lock`, described below, started at every login.
 
    The code goes to `~/.local/lib/lampyris/`, and `~/.local/bin/lampyris` is a short
    launcher that runs it.
@@ -81,10 +86,11 @@ needed.
    directory exists, so log out and in once after creating it.
 
 To update: run `git pull` in the cloned directory, then `scripts/install.sh` again. It
-replaces the installation and restarts the GNOME service if it is running.
+replaces the installation, restarts the GNOME service if it is running and updates
+`lampyris-xss-lock` if it is installed.
 
 To uninstall: run `scripts/install.sh -u` (it also stops and removes the GNOME
-service), then delete `~/.config/lampyris/` and `~/.local/state/lampyris/`. On GNOME, if
+service, and removes `lampyris-xss-lock` with its autostart entry), then delete `~/.config/lampyris/` and `~/.local/state/lampyris/`. On GNOME, if
 you turned off GNOME's own dimming (see below), turn it back on with
 `gsettings reset org.gnome.settings-daemon.plugins.power idle-dim`.
 
@@ -139,6 +145,38 @@ The `delay` setting must be shorter than the time after which GNOME turns the sc
 `gsettings get org.gnome.desktop.session idle-delay` shows it in seconds); otherwise the
 watcher writes a warning in its messages.
 
+## X11: XFCE, i3 and others
+
+Not tested yet by the author: reports, in the issues of this repository, are welcome,
+whether it works or not.
+
+`lampyris-xss-lock` runs `xss-lock`, which follows the X screen saver: after `delay`
+seconds without activity it runs `lampyris dim`, and `lampyris restore` at the first
+activity. It also runs `lampyris restore` when it starts, in case the previous session
+ended while dimmed.
+
+`scripts/install.sh --xss-lock` installs it in `~/.local/bin/` and adds
+`~/.config/autostart/io.github.nidamanx.Lampyris.desktop`, which starts it at every
+login on desktops that follow the XDG autostart standard, such as XFCE (not on GNOME,
+which has its own watcher). With a window manager that does not, such as i3, start it
+from its configuration, for example `exec --no-startup-id ~/.local/bin/lampyris-xss-lock`.
+Its messages go where the session writes the errors of its programs, often
+`~/.xsession-errors`.
+
+- It sets the X screen saver timeout to `delay` and turns off its blanking
+  (`xset s noblank`, `xset s noexpose`): the X screen saver no longer changes the
+  screen, and turning the screen off stays with DPMS (`xset dpms`) or the desktop's
+  power manager. Screen lockers that count from the X screen saver, such as
+  light-locker, start counting from `delay`.
+- xfce4-screensaver sets the X screen saver timeout to its own delay: with it running,
+  the screens are dimmed when the screensaver starts.
+- xfce4-power-manager pauses the X screen saver in presentation mode and while an
+  application asks it not to go idle: Lampyris does not dim then either.
+- xfce4-power-manager can also lower the built-in screen by itself: turn it off, so that
+  only Lampyris dims the screens (Power Manager → Display → Brightness reduction →
+  Reduce after: Never, both on battery and plugged in).
+- `delay` can be at most 32767 seconds here, the longest X screen saver timeout.
+
 ## Settings
 
 Two settings, changed with `lampyris config`:
@@ -146,7 +184,7 @@ Two settings, changed with `lampyris config`:
 ```console
 $ lampyris config --delay 120 --level 30
 saved to /home/user/.config/lampyris/config.toml: dim to 30 % after 120 s (2 min) of inactivity
-lampyris: the GNOME watcher reads delay when it starts: systemctl --user restart io.github.nidamanx.Lampyris.service
+lampyris: delay is read when idle watching starts: on GNOME systemctl --user restart io.github.nidamanx.Lampyris.service; with lampyris-xss-lock at the next login
 ```
 
 Without options it shows the current values (`--json` for scripts). It writes the
@@ -160,8 +198,9 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
 
 - `delay`: seconds of inactivity before dimming (1–86400, one day). The GNOME watcher
-  uses it: after changing it, run
-  `systemctl --user restart io.github.nidamanx.Lampyris.service`.
+  and `lampyris-xss-lock` read it when they start: after changing it, run
+  `systemctl --user restart io.github.nidamanx.Lampyris.service` on GNOME, or log out
+  and in with `lampyris-xss-lock`.
 - `level`: brightness while dimmed, in % of each screen's maximum (1–100). It applies
   from the next dim. A screen already darker than this level is left as it is.
 - The options take precedence over the file: `--level` of `dim` and `watch`, `--delay`
@@ -173,16 +212,20 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 |---|---|---|
 | GNOME 48 on Wayland | built into Lampyris (`lampyris watch --backend gnome`) | Debian 13 |
 
+X11 desktops with `lampyris-xss-lock`: not tested yet (see X11).
+
 In other environments, any program that runs a command after a time without activity
 and another one when activity resumes can run `lampyris dim` and `lampyris restore`.
 Turning the screen off stays with the desktop environment or with that program.
 
 ## Known limitations
 
-- Tested only on GNOME 48 on Wayland, with Debian 13.
+- Tested only on GNOME 48 on Wayland, with Debian 13; `lampyris-xss-lock` not tested
+  yet.
 - A monitor without DDC/CI, or with DDC/CI turned off in its menu, is not dimmed:
   Lampyris changes the hardware brightness and never puts a filter on the image.
-- After changing `delay`, the GNOME watcher must be restarted (see Settings).
+- After changing `delay`, the GNOME watcher must be restarted, and
+  `lampyris-xss-lock` reads it at the next login (see Settings).
 - `ddcutil` may write lines such as `Device /dev/i2c-21 lacks R/W permissions` in the
   journal for buses that are not monitors: they are harmless.
 
