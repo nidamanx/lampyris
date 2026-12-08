@@ -1,0 +1,187 @@
+# Publishes a release of the __version__ in src/lampyris/__init__.py.
+# Started by hand only, on main: Actions > Release > Run workflow. It creates the tag
+# v<version> itself (the tag ruleset forbids moving or deleting it afterwards).
+# Two jobs:
+#  - "build" checks the version, runs the tests and builds the release files with a
+#    read-only token;
+#  - "publish" never runs the project's code or tests: it attests the build provenance
+#    and creates the release and its tag.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read and check the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ $GITHUB_REF != refs/heads/main ]]; then
+            echo "::error::Run the release from main, not from $GITHUB_REF"
+            exit 1
+          fi
+          # Same checks as CI, plus a released CHANGELOG section and the CITATION version
+          scripts/check-version.sh --release
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/lampyris/__init__.py)
+          tag="v$version"
+          # Only a "not found" lets the release go on: any other answer is an error
+          if out=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" 2>&1); then
+            echo "::error::Tag $tag already exists. Increase __version__ first."
+            exit 1
+          elif [[ $out != *"HTTP 404"* ]]; then
+            echo "::error::Cannot check whether tag $tag exists: $out"
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+
+      # The oldest Python Lampyris supports, as in CI
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Lint and tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r config/requirements-dev.txt
+          "$RUNNER_TEMP/venv/bin/ruff" check .
+          "$RUNNER_TEMP/venv/bin/ruff" format --check .
+          "$RUNNER_TEMP/venv/bin/pytest"
+
+      - name: Build the release files
+        run: |
+          scripts/build-release.sh
+          (cd dist && sha256sum -c SHA256SUMS)
+
+      - name: Keep the release files for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write           # create the tag and the release
+      id-token: write           # sign the build provenance attestation
+      attestations: write       # store the attestation
+      artifact-metadata: write  # artifact storage record (attest v4)
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: dist
+
+      - name: Check the release files
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          ls dist
+          [[ $(ls dist | wc -l) -eq 2 ]] || { echo "::error::dist/ must hold the tarball and SHA256SUMS only"; exit 1; }
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/lampyris-${{ needs.build.outputs.version }}.tar.gz
+
+      - name: Write release notes
+        run: |
+          tarball="lampyris-$VERSION.tar.gz"
+          {
+            # The CHANGELOG section of this version, without its heading
+            awk -v head="## [$VERSION] - " '
+              index($0, head) == 1 { found = 1; next }
+              found && /^## \[/ { exit }
+              found { print }
+            ' CHANGELOG.md
+            echo
+            echo "## Verify"
+            echo
+            echo "SHA-256 of \`$tarball\`:"
+            echo
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+            echo
+            echo "Build provenance (needs GitHub CLI 2.49 or newer, signed in: \`gh auth login\`):"
+            echo
+            echo '```'
+            echo "gh attestation verify $tarball --repo $GITHUB_REPOSITORY"
+            echo '```'
+          } > release-notes.md
+          if ! grep -q '[^[:space:]]' <(sed '/^## Verify$/,$d' release-notes.md); then
+            echo "::error::No CHANGELOG section for $VERSION"
+            exit 1
+          fi
+          cat release-notes.md
+
+      # A draft first: nobody sees it and the tag does not exist yet. It becomes public only
+      # when every file is there, uploaded and with its size (as in the other repositories:
+      # an upload can be lost without any error during a GitHub outage)
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" dist/* --draft \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Lampyris $VERSION" \
+            --notes-file release-notes.md
+
+          missing() {  # the files of dist/ not on the draft yet, or with another size
+            local have f
+            have=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq '.assets[] | select(.state == "uploaded") | "\(.name) \(.size)"')
+            for f in dist/*; do
+              grep -qxF "$(basename "$f") $(stat -c %s "$f")" <<<"$have" || echo "$f"
+            done
+          }
+          for attempt in 1 2 3; do
+            todo=$(missing)
+            [[ -z $todo ]] && break
+            echo "::warning::Attempt $attempt: not on the draft yet: $(echo "$todo" | xargs -n1 basename | paste -sd' ')"
+            for f in $todo; do
+              gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY" || true
+            done
+            sleep 20
+          done
+          todo=$(missing)
+          if [[ -n $todo ]]; then
+            echo "::error::The release stays a draft: files missing: $(echo "$todo" | xargs -n1 basename | paste -sd' ')"
+            exit 1
+          fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
