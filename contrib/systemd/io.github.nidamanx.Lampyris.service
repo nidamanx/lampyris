@@ -2,7 +2,8 @@
 # Dims the screens when GNOME is idle. Installed, enabled and started by
 #   scripts/install.sh --gnome
 # Logs: journalctl --user -u io.github.nidamanx.Lampyris.service
-# Settings: ~/.config/lampyris/config.toml; after changing delay, restart the unit:
+# Settings: ~/.config/lampyris/config.toml; lampyris config restarts the unit when delay
+# changes; after editing delay by hand:
 #   systemctl --user restart io.github.nidamanx.Lampyris.service
 
 [Unit]

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `lampyris config` restarts the running GNOME service when `delay` changes.
+
 ## [1.0.0] - 2026-12-08
 
 ### Added

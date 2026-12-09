@@ -26,6 +26,7 @@ INTERFACE = "org.gnome.Mutter.IdleMonitor"
 SESSION_SCHEMA = "org.gnome.desktop.session"
 SERVICE = "io.github.nidamanx.Lampyris.service"  # contrib/systemd, installed by --gnome
 STOP_TIMEOUT = 60  # seconds; restore retries a sleeping monitor for about 6 s
+RESTART_TIMEOUT = STOP_TIMEOUT + 30  # the old watcher may wait STOP_TIMEOUT for restore
 
 WatchDone = Callable[[int | None, str | None], None]
 
@@ -48,6 +49,32 @@ def self_command(*args: str) -> tuple[list[str], dict[str, str]]:
     root = str(Path(lampyris.__file__).parent.parent)
     path = os.pathsep.join(p for p in (root, os.environ.get("PYTHONPATH")) if p)
     return [sys.executable, "-m", "lampyris", *args], {"PYTHONPATH": path}
+
+
+def restart_service() -> bool | None:
+    """Restart the watcher's unit if it is running, so that it reads the settings again.
+
+    True: restarted; False: running, but the restart failed; None: not running, or no
+    systemctl or user manager to ask (for example over SSH).
+    """
+
+    def systemctl(*args: str, timeout: int) -> bool:
+        try:
+            done = subprocess.run(
+                ["systemctl", "--user", *args, SERVICE],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=timeout,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return done.returncode == 0
+
+    if not systemctl("--quiet", "is-active", timeout=10):
+        return None
+    return systemctl("restart", timeout=RESTART_TIMEOUT)
 
 
 def blank_warning(delay: int, idle_delay: int) -> str | None:

@@ -341,7 +341,7 @@ Two settings, changed with `lampyris config`:
 ```console
 $ lampyris config --delay 120 --level 30
 saved to /home/user/.config/lampyris/config.toml: dim to 30 % after 120 s (2 min) of inactivity
-lampyris: delay is read when idle watching starts: on GNOME systemctl --user restart io.github.nidamanx.Lampyris.service; with lampyris-xss-lock or lampyris-swayidle at the next login
+lampyris: restarted io.github.nidamanx.Lampyris.service for the new delay
 ```
 
 Without options it shows the current values (`--json` for scripts). It writes the
@@ -355,9 +355,12 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
 
 - `delay`: seconds of inactivity before dimming (1–86400, one day). The GNOME
-  watcher, `lampyris-xss-lock` and `lampyris-swayidle` read it when they start: after
-  changing it, run `systemctl --user restart io.github.nidamanx.Lampyris.service` on
-  GNOME, or log out and in with the others.
+  watcher, `lampyris-xss-lock` and `lampyris-swayidle` read it when they start.
+  `lampyris config` restarts the GNOME service if it is running, as in the example;
+  when it cannot reach it, for example from an SSH session, it prints the command to
+  run. After editing the file by hand, run
+  `systemctl --user restart io.github.nidamanx.Lampyris.service` on GNOME. With
+  `lampyris-xss-lock` and `lampyris-swayidle`, log out and in.
 - `level`: brightness while dimmed, in % of each screen's maximum (1–100). It applies
   from the next dim. A screen already darker than this level is left as it is.
 - The options take precedence over the file: `--level` of `dim` and `watch`, `--delay`
@@ -382,9 +385,8 @@ Turning the screen off stays with the desktop environment or with that program.
   `lampyris-swayidle` not tested yet.
 - A monitor without DDC/CI, or with DDC/CI turned off in its menu, is not dimmed:
   Lampyris changes the hardware brightness and never puts a filter on the image.
-- After changing `delay`, the GNOME watcher must be restarted;
-  `lampyris-xss-lock` and `lampyris-swayidle` read it at the next login (see
-  Settings).
+- After a change of `delay`, `lampyris-xss-lock` and `lampyris-swayidle` use it from
+  the next login (see Settings).
 - `ddcutil` may write lines such as `Device /dev/i2c-21 lacks R/W permissions` in the
   journal for buses that are not monitors: they are harmless.
 

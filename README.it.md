@@ -356,7 +356,7 @@ Due impostazioni, da cambiare con `lampyris config`:
 ```console
 $ lampyris config --delay 120 --level 30
 saved to /home/user/.config/lampyris/config.toml: dim to 30 % after 120 s (2 min) of inactivity
-lampyris: delay is read when idle watching starts: on GNOME systemctl --user restart io.github.nidamanx.Lampyris.service; with lampyris-xss-lock or lampyris-swayidle at the next login
+lampyris: restarted io.github.nidamanx.Lampyris.service for the new delay
 ```
 
 Senza opzioni mostra i valori attuali (`--json` per gli script). Scrive il file
@@ -370,9 +370,12 @@ level = 20    # brightness while dimmed, % of each screen's maximum (1-100)
 ```
 
 - `delay`: secondi di inattività prima di abbassare (1–86400, un giorno). Il watcher di
-  GNOME, `lampyris-xss-lock` e `lampyris-swayidle` lo leggono all'avvio: dopo averlo
-  cambiato, esegui `systemctl --user restart io.github.nidamanx.Lampyris.service` su
-  GNOME, oppure esci e rientra con gli altri.
+  GNOME, `lampyris-xss-lock` e `lampyris-swayidle` lo leggono all'avvio.
+  `lampyris config` riavvia il servizio per GNOME se è in esecuzione, come
+  nell'esempio; quando non lo raggiunge, per esempio da una sessione SSH, stampa il
+  comando da eseguire. Dopo una modifica a mano del file, esegui
+  `systemctl --user restart io.github.nidamanx.Lampyris.service` su GNOME. Con
+  `lampyris-xss-lock` e `lampyris-swayidle`, esci e rientra.
 - `level`: luminosità durante l'abbassamento, in % del massimo di ogni schermo (1–100).
   Vale dal successivo abbassamento. Uno schermo già più scuro di questo livello resta
   com'è.
@@ -399,9 +402,8 @@ programma.
   `lampyris-swayidle` non ancora provati.
 - Un monitor senza DDC/CI, o con DDC/CI spento nel suo menu, non viene abbassato:
   Lampyris cambia la luminosità hardware e non mette mai un filtro sull'immagine.
-- Dopo aver cambiato `delay` bisogna riavviare il watcher di GNOME;
-  `lampyris-xss-lock` e `lampyris-swayidle` lo leggono al successivo accesso (vedi
-  Impostazioni).
+- Dopo un cambio di `delay`, `lampyris-xss-lock` e `lampyris-swayidle` lo usano dal
+  successivo accesso (vedi Impostazioni).
 - `ddcutil` può scrivere nel journal righe come `Device /dev/i2c-21 lacks R/W permissions`
   per bus che non sono monitor: sono innocue.
 

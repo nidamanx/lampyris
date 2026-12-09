@@ -147,15 +147,25 @@ def _config(args: argparse.Namespace) -> int:
     else:
         print(config.render(settings), end="")
     if settings.delay != current.delay:
-        # Advice, not a result: stderr keeps --json output clean
-        sys.stdout.flush()
-        print(
-            "lampyris: delay is read when idle watching starts: on GNOME "
-            f"systemctl --user restart {gnome.SERVICE}; with lampyris-xss-lock or "
-            "lampyris-swayidle at the next login",
-            file=sys.stderr,
-        )
+        _apply_delay()
     return EXIT_OK
+
+
+def _apply_delay() -> None:
+    # Notices, not results: stderr keeps --json output clean
+    sys.stdout.flush()
+    restarted = gnome.restart_service()
+    if restarted:
+        message = f"restarted {gnome.SERVICE} for the new delay"
+    elif restarted is False:
+        message = f"could not restart {gnome.SERVICE}: systemctl --user status {gnome.SERVICE}"
+    else:
+        message = (
+            "delay is read when idle watching starts: on GNOME "
+            f"systemctl --user restart {gnome.SERVICE}; with lampyris-xss-lock or "
+            "lampyris-swayidle at the next login"
+        )
+    print(f"lampyris: {message}", file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:

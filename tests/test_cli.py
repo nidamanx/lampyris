@@ -13,6 +13,7 @@ from lampyris.cli import main
 from lampyris.state import Start, Store, process_start
 
 ROOT = Path(__file__).resolve().parent.parent
+UNIT = "io.github.nidamanx.Lampyris.service"
 
 
 @pytest.fixture
@@ -181,22 +182,80 @@ def test_config_shows_the_defaults_without_a_file(config_home, capsys):
     assert not (config_home / "config.toml").exists()
 
 
-def test_config_saves_new_values(config_home, capsys):
+@pytest.fixture
+def fake_systemctl(bin_dir, tmp_path, monkeypatch):
+    """systemctl on PATH; without this fixture and with bin_dir there is none."""
+    (bin_dir / "systemctl").symlink_to(ROOT / "tests" / "fake_systemctl")
+    log = tmp_path / "systemctl.log"
+    monkeypatch.setenv("FAKE_SYSTEMCTL_LOG", str(log))
+
+    def calls() -> list[list[str]]:
+        if not log.exists():
+            return []
+        return [json.loads(line) for line in log.read_text().splitlines()]
+
+    return calls
+
+
+def test_config_saves_new_values(config_home, bin_dir, capsys):
     assert main(["config", "--delay", "120", "--level", "30"]) == 0
     out, err = capsys.readouterr()
     assert out.startswith("saved to ")
     assert out.endswith("dim to 30 % after 120 s (2 min) of inactivity\n")
-    assert "systemctl --user restart io.github.nidamanx.Lampyris.service" in err
+    assert f"systemctl --user restart {UNIT}" in err
     assert config.load() == config.Config(delay=120, level=30)
 
 
-def test_config_level_only_keeps_the_delay_and_gives_no_restart_advice(config_home, capsys):
+def test_config_delay_restarts_the_running_gnome_watcher(
+    config_home, fake_systemctl, monkeypatch, capsys
+):
+    monkeypatch.setenv("FAKE_SYSTEMCTL_ACTIVE", "1")
+    assert main(["config", "--delay", "120", "--json"]) == 0
+    out, err = capsys.readouterr()
+    assert json.loads(out) == {"delay": 120, "level": config.LEVEL}
+    assert err == f"lampyris: restarted {UNIT} for the new delay\n"
+    assert fake_systemctl() == [
+        ["--user", "--quiet", "is-active", UNIT],
+        ["--user", "restart", UNIT],
+    ]
+
+
+def test_config_delay_without_running_watcher_gives_advice(config_home, fake_systemctl, capsys):
+    assert main(["config", "--delay", "120"]) == 0
+    assert "at the next login" in capsys.readouterr().err
+    assert fake_systemctl() == [["--user", "--quiet", "is-active", UNIT]]
+
+
+def test_config_delay_failed_restart_keeps_the_settings(
+    config_home, fake_systemctl, monkeypatch, capsys
+):
+    monkeypatch.setenv("FAKE_SYSTEMCTL_ACTIVE", "1")
+    monkeypatch.setenv("FAKE_SYSTEMCTL_FAIL_COMMAND", "restart")
+    assert main(["config", "--delay", "120"]) == 0
+    err = capsys.readouterr().err
+    assert err == f"lampyris: could not restart {UNIT}: systemctl --user status {UNIT}\n"
+    assert config.load().delay == 120
+
+
+def test_config_level_only_keeps_the_delay_and_restarts_nothing(
+    config_home, fake_systemctl, monkeypatch, capsys
+):
     assert main(["config", "--delay", "90"]) == 0
     capsys.readouterr()
+    monkeypatch.setenv("FAKE_SYSTEMCTL_ACTIVE", "1")
+    calls = len(fake_systemctl())
     assert main(["config", "--level", "10", "--json"]) == 0
     out, err = capsys.readouterr()
     assert json.loads(out) == {"delay": 90, "level": 10}
     assert err == ""
+    assert len(fake_systemctl()) == calls
+
+
+def test_config_same_delay_restarts_nothing(config_home, fake_systemctl, monkeypatch, capsys):
+    monkeypatch.setenv("FAKE_SYSTEMCTL_ACTIVE", "1")
+    assert main(["config", "--delay", str(config.DELAY)]) == 0
+    assert capsys.readouterr().err == ""
+    assert fake_systemctl() == []
 
 
 @pytest.mark.parametrize("argv", [["config", "--level", "0"], ["config", "--delay", "5m"]])
