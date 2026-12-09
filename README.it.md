@@ -118,7 +118,7 @@ l'utente root serve solo per i pacchetti di sistema.
    [Releases](https://github.com/nidamanx/lampyris/releases):
 
    ```bash
-   v=1.0.0
+   v=1.1.0
    curl -fLO https://github.com/nidamanx/lampyris/releases/download/v$v/lampyris-$v.tar.gz
    curl -fLO https://github.com/nidamanx/lampyris/releases/download/v$v/SHA256SUMS
    sha256sum -c SHA256SUMS
