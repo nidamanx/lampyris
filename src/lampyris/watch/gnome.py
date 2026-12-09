@@ -74,6 +74,9 @@ def restart_service() -> bool | None:
 
     if not systemctl("--quiet", "is-active", timeout=10):
         return None
+    # Manual restarts count against StartLimitBurst: a few changes in a row would leave
+    # the unit failed and the screens never dimmed
+    systemctl("reset-failed", timeout=10)
     return systemctl("restart", timeout=RESTART_TIMEOUT)
 
 

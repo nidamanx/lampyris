@@ -216,6 +216,7 @@ def test_config_delay_restarts_the_running_gnome_watcher(
     assert err == f"lampyris: restarted {UNIT} for the new delay\n"
     assert fake_systemctl() == [
         ["--user", "--quiet", "is-active", UNIT],
+        ["--user", "reset-failed", UNIT],
         ["--user", "restart", UNIT],
     ]
 
