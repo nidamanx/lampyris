@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 MIN_PERCENT = 1  # never below 1 % of the maximum, never 0
 RETRY_PAUSES = (2, 4)  # seconds between restore attempts: a monitor waking from DPMS
 # does not answer DDC at once
+STABLE_READS = 3  # DDC reads tried before dim gives up on getting two equal ones
 
 ScreenError = (DdcError, BacklightError)
 
@@ -92,9 +93,25 @@ def dim(store: Store, start: Start, level: int) -> Report:
     return report
 
 
+def _read_stable(screen: Screen) -> tuple[int, int]:
+    """Two equal reads in a row: a single DDC reply can be corrupted and still look valid.
+
+    The value read here becomes the saved original, so a wrong one would be lost for good.
+    """
+    if screen.backend != "ddc":
+        return screen.read()
+    previous = screen.read()
+    for _ in range(STABLE_READS - 1):
+        current = screen.read()
+        if current == previous:
+            return current
+        previous = current
+    raise DdcError(f"{screen.name}: brightness readings do not agree, not dimmed")
+
+
 def _dim_one(screen: Screen, state: State, level: int, report: Report) -> None:
     try:
-        current, maximum = screen.read()
+        current, maximum = _read_stable(screen)
     except ScreenError as exc:
         report.errors.append(str(exc))
         return
@@ -190,19 +207,35 @@ def _restore_one(key: str, saved: Saved, report: Report) -> bool:
     """Restore one screen; True when its state can be dropped."""
     screen = _saved_screen(key, saved)
     pauses = RETRY_PAUSES if saved.backend == "ddc" else ()
+    # A DDC reply can be corrupted and still parse: a value other than the dimmed one
+    # drops the state only when read again
+    unexpected = None
     for attempt in range(len(pauses) + 1):
         try:
-            current, _ = screen.read()
+            current, maximum = screen.read()
+            if maximum != saved.maximum:
+                current = None  # a corrupted reply
         except ScreenError:
             current = None  # e.g. waking from DPMS: write anyway
-        if current == saved.original:
-            report.lines.append(f"{screen.name}: already at {current}")
-            return True
         if current is not None and current != saved.dimmed:
-            report.lines.append(
-                f"{screen.name}: changed by hand to {current}, not restored to {saved.original}"
-            )
-            return True
+            if current == unexpected or not pauses:
+                if current == saved.original:
+                    report.lines.append(f"{screen.name}: already at {current}")
+                else:
+                    report.lines.append(
+                        f"{screen.name}: changed by hand to {current}, "
+                        f"not restored to {saved.original}"
+                    )
+                return True
+            unexpected = current
+            if attempt == len(pauses):
+                report.errors.append(
+                    f"{screen.name}: brightness readings do not agree "
+                    "(kept to retry at the next restore)"
+                )
+                return False
+            time.sleep(pauses[attempt])
+            continue
         try:
             screen.write(saved.original)
         except ScreenError as exc:

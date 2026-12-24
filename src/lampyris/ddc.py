@@ -111,9 +111,13 @@ def parse_getvcp(text: str) -> tuple[int, int]:
     parts = text.split()
     if len(parts) == 5 and parts[:3] == ["VCP", BRIGHTNESS, "C"]:
         try:
-            return int(parts[3]), int(parts[4])
+            current, maximum = int(parts[3]), int(parts[4])
         except ValueError:
             pass
+        else:
+            # No upper bound on current: some monitors report more than their maximum
+            if current >= 0 and maximum > 0:
+                return current, maximum
     raise DdcError(f"unexpected {DDCUTIL} output: {text.strip()!r}")
 
 

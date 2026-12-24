@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A corrupted brightness reading from a monitor could leave it dimmed after
+  `restore`, or be saved as the original brightness by `dim`: a value is now trusted
+  only when read twice.
+
 ## [1.1.0] - 2026-12-09
 
 ### Changed

@@ -81,7 +81,17 @@ def test_parse_getvcp():
     assert ddc.parse_getvcp("VCP 10 C 80 100\n") == (80, 100)
 
 
-@pytest.mark.parametrize("text", ["VCP 10 ERR\n", "", "VCP 10 C x 100", "VCP 12 C 80 100"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "VCP 10 ERR\n",
+        "",
+        "VCP 10 C x 100",
+        "VCP 12 C 80 100",
+        "VCP 10 C 0 0",
+        "VCP 10 C -1 100",
+    ],
+)
 def test_parse_getvcp_rejects(text):
     with pytest.raises(DdcError, match="unexpected ddcutil output"):
         ddc.parse_getvcp(text)

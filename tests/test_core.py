@@ -146,6 +146,65 @@ def test_dim_replaces_stale_state(screens, store, start):
     assert (saved.original, saved.dimmed) == (70, 40)
 
 
+def test_dim_ignores_a_corrupted_read(screens, store, start):
+    ddc, _ = screens
+    set_ddc(ddc, garbage=[[50, 100]])
+    report = core.dim(store, start(), LEVEL)
+    assert report.errors == []
+    assert store.load().screens[BENQ].original == 80
+
+
+def test_dim_gives_up_when_reads_never_agree(screens, store, start):
+    ddc, _ = screens
+    set_ddc(ddc, garbage=[[50, 100], [60, 100]])
+    report = core.dim(store, start(), LEVEL)
+    assert report.errors == ["BenQ EX240 (bus 11): brightness readings do not agree, not dimmed"]
+    assert ddc.display(11)["brightness"] == 80
+    assert BENQ not in store.load().screens
+
+
+def test_restore_is_not_fooled_by_a_corrupted_read(screens, store, start):
+    ddc, _ = screens
+    core.dim(store, start(), LEVEL)
+    set_ddc(ddc, garbage=[[50, 100]])
+    report = core.restore(store, start())
+    assert report.errors == []
+    assert ddc.display(11)["brightness"] == 80
+    assert store.load().screens == {}
+
+
+def test_restore_is_not_fooled_by_a_corrupted_read_of_the_original(screens, store, start):
+    ddc, _ = screens
+    core.dim(store, start(), LEVEL)
+    set_ddc(ddc, garbage=[[80, 100]])
+    report = core.restore(store, start())
+    assert report.errors == []
+    assert ddc.display(11)["brightness"] == 80
+    assert ["--bus", "11", "setvcp", "10", "80"] in ddc.calls()
+
+
+def test_restore_writes_after_a_reply_with_another_maximum(screens, store, start):
+    ddc, _ = screens
+    core.dim(store, start(), LEVEL)
+    set_ddc(ddc, garbage=[[44042, 272]])  # corrupted reply seen on a real monitor
+    report = core.restore(store, start())
+    assert report.errors == []
+    assert ddc.display(11)["brightness"] == 80
+
+
+def test_restore_keeps_state_when_reads_never_agree(screens, store, start):
+    ddc, _ = screens
+    core.dim(store, start(), LEVEL)
+    set_ddc(ddc, garbage=[[50, 100], [60, 100], [70, 100]])
+    report = core.restore(store, start())
+    assert report.errors == [
+        "BenQ EX240 (bus 11): brightness readings do not agree (kept to retry at the next restore)"
+    ]
+    assert store.load().screens[BENQ].original == 80
+    core.restore(store, start())
+    assert ddc.display(11)["brightness"] == 80
+
+
 def test_restore_retries_while_monitor_wakes(screens, store, start):
     ddc, _ = screens
     core.dim(store, start(), LEVEL)
