@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A corrupted brightness reading from a monitor could leave it dimmed after
-  `restore`, or be saved as the original brightness by `dim`: a value is now trusted
-  only when read twice.
+- A monitor waking up from sleep could stay dimmed: it can report a brightness that is
+  neither the dimmed nor the original one, which `restore` took for a change by hand.
+  `restore` now always sets external monitors back to the saved brightness.
+- `dim` saves a monitor's brightness only when two readings in a row agree, so that a
+  corrupted reading is not kept as the original.
 
 ## [1.1.0] - 2026-12-09
 

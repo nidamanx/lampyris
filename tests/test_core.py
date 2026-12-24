@@ -126,15 +126,26 @@ def test_restore_without_state_calls_nothing(screens, store, start):
     assert panel.calls() == []
 
 
-def test_restore_leaves_manual_change(screens, store, start):
+def test_restore_sets_a_monitor_back_whatever_it_reports(screens, store, start):
     ddc, _ = screens
     core.dim(store, start(), LEVEL)
-    set_ddc(ddc, brightness=70)  # e.g. with the monitor's own buttons
+    set_ddc(ddc, brightness=50)  # reported for seconds by a monitor waking from sleep
     report = core.restore(store, start())
     assert report.errors == []
-    assert "BenQ EX240 (bus 11): changed by hand to 70, not restored to 80" in report.lines
-    assert ddc.display(11)["brightness"] == 70
+    assert "BenQ EX240 (bus 11): 50 -> 80" in report.lines
+    assert ddc.display(11)["brightness"] == 80
     assert BENQ not in store.load().screens
+
+
+def test_restore_leaves_a_panel_changed_by_hand(screens, store, start):
+    _, panel = screens
+    core.dim(store, start(), LEVEL)
+    (panel.sysfs / "intel_backlight" / "brightness").write_text("3000\n")
+    report = core.restore(store, start())
+    assert report.errors == []
+    assert "intel_backlight: changed by hand to 3000, not restored to 1982" in report.lines
+    assert panel.brightness("intel_backlight") == 3000
+    assert PANEL not in store.load().screens
 
 
 def test_dim_replaces_stale_state(screens, store, start):
@@ -173,42 +184,10 @@ def test_restore_is_not_fooled_by_a_corrupted_read(screens, store, start):
     assert store.load().screens == {}
 
 
-def test_restore_is_not_fooled_by_a_corrupted_read_of_the_original(screens, store, start):
-    ddc, _ = screens
-    core.dim(store, start(), LEVEL)
-    set_ddc(ddc, garbage=[[80, 100]])
-    report = core.restore(store, start())
-    assert report.errors == []
-    assert ddc.display(11)["brightness"] == 80
-    assert ["--bus", "11", "setvcp", "10", "80"] in ddc.calls()
-
-
-def test_restore_writes_after_a_reply_with_another_maximum(screens, store, start):
-    ddc, _ = screens
-    core.dim(store, start(), LEVEL)
-    set_ddc(ddc, garbage=[[44042, 272]])  # corrupted reply seen on a real monitor
-    report = core.restore(store, start())
-    assert report.errors == []
-    assert ddc.display(11)["brightness"] == 80
-
-
-def test_restore_keeps_state_when_reads_never_agree(screens, store, start):
-    ddc, _ = screens
-    core.dim(store, start(), LEVEL)
-    set_ddc(ddc, garbage=[[50, 100], [60, 100], [70, 100]])
-    report = core.restore(store, start())
-    assert report.errors == [
-        "BenQ EX240 (bus 11): brightness readings do not agree (kept to retry at the next restore)"
-    ]
-    assert store.load().screens[BENQ].original == 80
-    core.restore(store, start())
-    assert ddc.display(11)["brightness"] == 80
-
-
 def test_restore_retries_while_monitor_wakes(screens, store, start):
     ddc, _ = screens
     core.dim(store, start(), LEVEL)
-    set_ddc(ddc, fail=3)  # read + write of the first attempt, read of the second
+    set_ddc(ddc, fail=3)  # the read, then the writes of the first two attempts
     report = core.restore(store, start())
     assert report.errors == []
     assert ddc.display(11)["brightness"] == 80
@@ -298,14 +277,14 @@ def test_status(screens, store, start):
     assert report.errors
 
 
-def test_restore_when_already_back_by_hand(screens, store, start):
+def test_restore_writes_a_monitor_already_back(screens, store, start):
     ddc, _ = screens
     core.dim(store, start(), LEVEL)
     set_ddc(ddc, brightness=80)
     report = core.restore(store, start())
-    assert "BenQ EX240 (bus 11): already at 80" in report.lines
+    assert "BenQ EX240 (bus 11): 80 -> 80" in report.lines
     assert BENQ not in store.load().screens
-    assert ddc.calls()[-1][2] == "getvcp"  # nothing written
+    assert ddc.calls()[-1] == ["--bus", "11", "setvcp", "10", "80"]
 
 
 def test_restore_state_without_name(screens, store, start):

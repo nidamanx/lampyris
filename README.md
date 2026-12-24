@@ -60,8 +60,8 @@ DDC/CI. Lampyris dims every connected screen, external and built-in, in the same
   seconds).
 - The original brightness is saved to a file. The GNOME watcher, `lampyris-xss-lock`
   and `lampyris-swayidle` restore it when they stop and, after a crash or a session
-  ended while dimmed, as soon as they start again. A brightness changed by hand while
-  dimmed is left as it is.
+  ended while dimmed, as soon as they start again. A built-in screen whose brightness
+  was changed by hand while dimmed is left as it is.
 - No internet access and no data collected; root is not needed.
 
 ## Requirements
@@ -230,8 +230,9 @@ BenQ EX240 (bus 11): 20 -> 80
 
 - `lampyris dim` saves the current brightness of every screen and lowers it.
   Running it again changes nothing and keeps the saved values.
-- `lampyris restore` brings back the saved brightness. If you changed a screen's
-  brightness by hand while it was dimmed, that screen is left as it is.
+- `lampyris restore` brings back the saved brightness. If you changed the brightness
+  of the built-in screen by hand while it was dimmed, it is left as it is; external
+  monitors always get the saved brightness back.
 - `lampyris off` stops dimming, whatever runs `lampyris dim`, until `lampyris on`, also
   after a restart; screens dimmed at that moment are restored at once. `lampyris dim`
   then changes nothing; `lampyris restore` still works.

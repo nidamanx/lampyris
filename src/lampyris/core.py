@@ -206,48 +206,53 @@ def _relocate(screen: Screen) -> Screen:
 def _restore_one(key: str, saved: Saved, report: Report) -> bool:
     """Restore one screen; True when its state can be dropped."""
     screen = _saved_screen(key, saved)
-    pauses = RETRY_PAUSES if saved.backend == "ddc" else ()
-    # A DDC reply can be corrupted and still parse: a value other than the dimmed one
-    # drops the state only when read again
-    unexpected = None
-    for attempt in range(len(pauses) + 1):
-        try:
-            current, maximum = screen.read()
-            if maximum != saved.maximum:
-                current = None  # a corrupted reply
-        except ScreenError:
-            current = None  # e.g. waking from DPMS: write anyway
-        if current is not None and current != saved.dimmed:
-            if current == unexpected or not pauses:
-                if current == saved.original:
-                    report.lines.append(f"{screen.name}: already at {current}")
-                else:
-                    report.lines.append(
-                        f"{screen.name}: changed by hand to {current}, "
-                        f"not restored to {saved.original}"
-                    )
-                return True
-            unexpected = current
-            if attempt == len(pauses):
-                report.errors.append(
-                    f"{screen.name}: brightness readings do not agree "
-                    "(kept to retry at the next restore)"
-                )
-                return False
-            time.sleep(pauses[attempt])
-            continue
+    if saved.backend == "ddc":
+        return _restore_monitor(screen, saved, report)
+    try:
+        current, _ = screen.read()
+    except ScreenError:
+        current = None
+    if current == saved.original:
+        report.lines.append(f"{screen.name}: already at {current}")
+        return True
+    if current is not None and current != saved.dimmed:
+        report.lines.append(
+            f"{screen.name}: changed by hand to {current}, not restored to {saved.original}"
+        )
+        return True
+    try:
+        screen.write(saved.original)
+    except ScreenError as exc:
+        report.errors.append(f"{exc} (kept to retry at the next restore)")
+        return False
+    report.lines.append(f"{screen.name}: {saved.dimmed} -> {saved.original}")
+    return True
+
+
+def _restore_monitor(screen: Screen, saved: Saved, report: Report) -> bool:
+    """Always write the original back: what a monitor reports cannot tell a change by hand.
+
+    After waking from sleep a monitor can report for seconds a value that is neither the
+    dimmed one nor the original (50 seen on a BenQ), and a single reply can be corrupted.
+    The value read is only reported.
+    """
+    try:
+        before, _ = screen.read()
+    except ScreenError:
+        before = saved.dimmed  # e.g. waking from DPMS: write anyway
+    for attempt in range(len(RETRY_PAUSES) + 1):
         try:
             screen.write(saved.original)
         except ScreenError as exc:
-            if attempt == len(pauses):
+            if attempt == len(RETRY_PAUSES):
                 report.errors.append(f"{exc} (kept to retry at the next restore)")
                 return False
-            if attempt == 0 and saved.backend == "ddc":
+            if attempt == 0:
                 screen = _relocate(screen)
                 saved.address, saved.name = screen.address, screen.name
-            time.sleep(pauses[attempt])
+            time.sleep(RETRY_PAUSES[attempt])
             continue
-        report.lines.append(f"{screen.name}: {saved.dimmed} -> {saved.original}")
+        report.lines.append(f"{screen.name}: {before} -> {saved.original}")
         return True
     return False
 

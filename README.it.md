@@ -63,8 +63,8 @@ gli schermi collegati, esterni e integrati.
   abbassare (predefinita: 300 secondi).
 - La luminosità originale viene salvata in un file. Il watcher di GNOME,
   `lampyris-xss-lock` e `lampyris-swayidle` la ripristinano quando si fermano e, dopo un
-  crash o una sessione finita con gli schermi abbassati, appena ripartono. Una luminosità
-  cambiata a mano durante l'abbassamento resta com'è.
+  crash o una sessione finita con gli schermi abbassati, appena ripartono. Lo schermo
+  integrato resta com'è se durante l'abbassamento ne hai cambiato a mano la luminosità.
 - Nessun accesso a internet e nessun dato raccolto; non serve l'utente root.
 
 ## Requisiti
@@ -238,7 +238,8 @@ BenQ EX240 (bus 11): 20 -> 80
 - `lampyris dim` salva la luminosità attuale di ogni schermo e la abbassa. Eseguirlo di
   nuovo non cambia niente e tiene i valori salvati.
 - `lampyris restore` riporta la luminosità salvata. Se durante l'abbassamento hai
-  cambiato a mano la luminosità di uno schermo, quello schermo resta com'è.
+  cambiato a mano la luminosità dello schermo integrato, resta com'è; i monitor esterni
+  tornano sempre alla luminosità salvata.
 - `lampyris off` ferma l'abbassamento, qualunque programma esegua `lampyris dim`, fino
   a `lampyris on`, anche dopo un riavvio; gli schermi abbassati in quel momento vengono
   ripristinati subito. `lampyris dim` allora non cambia niente; `lampyris restore`
