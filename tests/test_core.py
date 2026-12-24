@@ -175,6 +175,18 @@ def test_restore_keeps_state_when_writes_never_stick(screens, store, start):
     assert store.load().screens[BENQ].original == 80
 
 
+def test_restore_keeps_state_when_the_write_cannot_be_read_back(screens, store, start):
+    ddc, _ = screens
+    core.dim(store, start(), LEVEL)
+    # Both writes succeed, both read-backs fail
+    set_ddc(ddc, garbage=[[40, 100]], fail_getvcp_after_write=True)
+    report = core.restore(store, start())
+    assert report.errors == [
+        "BenQ EX240 (bus 11): cannot be read after writing 80 (kept to retry at the next restore)"
+    ]
+    assert store.load().screens[BENQ].original == 80
+
+
 def test_restore_leaves_a_panel_changed_by_hand(screens, store, start):
     _, panel = screens
     core.dim(store, start(), LEVEL)

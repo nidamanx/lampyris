@@ -289,8 +289,9 @@ def _restore_monitor(screen: Screen, saved: Saved, report: Report) -> bool:
         if current == saved.original:
             break
     else:
+        found = "cannot be read" if current is None else f"reports {current}"
         report.errors.append(
-            f"{screen.name}: reports {current} after writing {saved.original} "
+            f"{screen.name}: {found} after writing {saved.original} "
             "(kept to retry at the next restore)"
         )
         return False

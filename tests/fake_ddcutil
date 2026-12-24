@@ -9,6 +9,7 @@ Monitors live in the JSON file named by FAKE_DDCUTIL_STATE:
 "fail": the next N calls on that bus answer as a monitor in DPMS off.
 "garbage": [[current, max], ...] answered by the next getvcp calls on that bus, one each,
 before the real value: corrupted replies that still parse.
+"fail_getvcp_after_write": every getvcp right after a setvcp on that bus fails.
 Every call is appended to "calls". Output formats copied from ddcutil 2.2.0.
 """
 
@@ -78,12 +79,17 @@ if len(args) >= 4 and args[0] == "--bus" and args[3] == "10":
         print(f"No monitor detected on bus /dev/i2c-{bus}", file=sys.stderr)
         finish(1)
     if args[2:] == ["getvcp", "10", "--brief"]:
+        if display.get("fail_getvcp_after_write") and display.get("written"):
+            display["written"] = False
+            print(f"No monitor detected on bus /dev/i2c-{bus}", file=sys.stderr)
+            finish(1)
         if display.get("garbage"):
             current, maximum = display["garbage"].pop(0)
             finish(0, f"VCP 10 C {current} {maximum}\n")
         finish(0, f"VCP 10 C {display['brightness']} {display['max']}\n")
     if args[2] == "setvcp" and len(args) == 5:
         display["brightness"] = int(args[4])
+        display["written"] = True
         finish(0)
 
 print(f"fake ddcutil: unsupported arguments {args}", file=sys.stderr)
