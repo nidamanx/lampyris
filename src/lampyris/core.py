@@ -17,6 +17,9 @@ MIN_PERCENT = 1  # never below 1 % of the maximum, never 0
 RETRY_PAUSES = (2, 4)  # seconds between restore attempts: a monitor waking from DPMS
 # does not answer DDC at once
 STABLE_READS = 3  # DDC reads tried before dim gives up on getting two equal ones
+SETTLE_TIMEOUT = 30  # seconds restore waits for a waking monitor to report the dimmed value
+SETTLE_PAUSE = 1  # seconds between those reads
+VERIFY_PAUSE = 2  # seconds before restore reads a monitor again after writing
 
 ScreenError = (DdcError, BacklightError)
 
@@ -229,32 +232,71 @@ def _restore_one(key: str, saved: Saved, report: Report) -> bool:
     return True
 
 
-def _restore_monitor(screen: Screen, saved: Saved, report: Report) -> bool:
-    """Always write the original back: what a monitor reports cannot tell a change by hand.
+def _settled(screen: Screen, saved: Saved) -> int | None:
+    """Wait until a monitor reports the dimmed value again; the value last read.
 
-    After waking from sleep a monitor can report for seconds a value that is neither the
-    dimmed one nor the original (50 seen on a BenQ), and a single reply can be corrupted.
-    The value read is only reported.
+    A monitor waking from sleep can report other values for seconds (30, then 50, for
+    about 9 s on a BenQ) and then load its own last value again: a write made before
+    that is lost. A monitor that never reports the dimmed value is written after
+    SETTLE_TIMEOUT anyway.
     """
-    try:
-        before, _ = screen.read()
-    except ScreenError:
-        before = saved.dimmed  # e.g. waking from DPMS: write anyway
+    deadline = time.monotonic() + SETTLE_TIMEOUT
+    while True:
+        try:
+            current, _ = screen.read()
+        except ScreenError:
+            current = None
+        if current == saved.dimmed or time.monotonic() >= deadline:
+            return current
+        time.sleep(SETTLE_PAUSE)
+
+
+def _write_monitor(screen: Screen, saved: Saved, report: Report) -> Screen | None:
+    """Write the original, with retries; the screen as last found, None on failure."""
     for attempt in range(len(RETRY_PAUSES) + 1):
         try:
             screen.write(saved.original)
         except ScreenError as exc:
             if attempt == len(RETRY_PAUSES):
                 report.errors.append(f"{exc} (kept to retry at the next restore)")
-                return False
+                return None
             if attempt == 0:
                 screen = _relocate(screen)
                 saved.address, saved.name = screen.address, screen.name
             time.sleep(RETRY_PAUSES[attempt])
             continue
-        report.lines.append(f"{screen.name}: {before} -> {saved.original}")
-        return True
-    return False
+        return screen
+    return None
+
+
+def _restore_monitor(screen: Screen, saved: Saved, report: Report) -> bool:
+    """Always write the original back, once the monitor is settled, and check it.
+
+    What a monitor reports cannot tell a change by hand: a waking monitor reports
+    transient values. The value read is only reported.
+    """
+    before = _settled(screen, saved)
+    for _ in range(2):  # a second write if the first one was lost
+        written = _write_monitor(screen, saved, report)
+        if written is None:
+            return False
+        screen = written
+        time.sleep(VERIFY_PAUSE)
+        try:
+            current, _ = screen.read()
+        except ScreenError:
+            current = None
+        if current == saved.original:
+            break
+    else:
+        report.errors.append(
+            f"{screen.name}: reports {current} after writing {saved.original} "
+            "(kept to retry at the next restore)"
+        )
+        return False
+    shown = saved.dimmed if before is None else before  # read failed: waking from DPMS
+    report.lines.append(f"{screen.name}: {shown} -> {saved.original}")
+    return True
 
 
 @dataclass

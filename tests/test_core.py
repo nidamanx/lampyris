@@ -20,6 +20,9 @@ def store(tmp_path):
 @pytest.fixture
 def screens(fake_ddcutil, fake_backlight, monkeypatch):
     monkeypatch.setattr(core, "RETRY_PAUSES", (0, 0))
+    monkeypatch.setattr(core, "SETTLE_TIMEOUT", 0)
+    monkeypatch.setattr(core, "SETTLE_PAUSE", 0)
+    monkeypatch.setattr(core, "VERIFY_PAUSE", 0)
     return fake_ddcutil, fake_backlight
 
 
@@ -135,6 +138,41 @@ def test_restore_sets_a_monitor_back_whatever_it_reports(screens, store, start):
     assert "BenQ EX240 (bus 11): 50 -> 80" in report.lines
     assert ddc.display(11)["brightness"] == 80
     assert BENQ not in store.load().screens
+
+
+def test_restore_waits_for_a_waking_monitor(screens, store, start, monkeypatch):
+    ddc, _ = screens
+    monkeypatch.setattr(core, "SETTLE_TIMEOUT", 30)
+    core.dim(store, start(), LEVEL)
+    calls = len(ddc.calls())
+    set_ddc(ddc, garbage=[[30, 100], [50, 100], [50, 100]])  # as measured on a BenQ
+    report = core.restore(store, start())
+    assert report.errors == []
+    assert "BenQ EX240 (bus 11): 40 -> 80" in report.lines
+    verbs = [c[2] for c in ddc.calls()[calls:]]
+    assert verbs == ["getvcp"] * 4 + ["setvcp", "getvcp"]
+    assert store.load().screens == {}
+
+
+def test_restore_writes_again_when_the_first_write_is_lost(screens, store, start):
+    ddc, _ = screens
+    core.dim(store, start(), LEVEL)
+    set_ddc(ddc, garbage=[[40, 100], [40, 100]])  # the monitor went back to 40 once
+    report = core.restore(store, start())
+    assert report.errors == []
+    assert sum("setvcp" in c for c in ddc.calls()) == 3  # dim, then two writes
+    assert store.load().screens == {}
+
+
+def test_restore_keeps_state_when_writes_never_stick(screens, store, start):
+    ddc, _ = screens
+    core.dim(store, start(), LEVEL)
+    set_ddc(ddc, garbage=[[40, 100]] * 3)
+    report = core.restore(store, start())
+    assert report.errors == [
+        "BenQ EX240 (bus 11): reports 40 after writing 80 (kept to retry at the next restore)"
+    ]
+    assert store.load().screens[BENQ].original == 80
 
 
 def test_restore_leaves_a_panel_changed_by_hand(screens, store, start):
@@ -284,7 +322,7 @@ def test_restore_writes_a_monitor_already_back(screens, store, start):
     report = core.restore(store, start())
     assert "BenQ EX240 (bus 11): 80 -> 80" in report.lines
     assert BENQ not in store.load().screens
-    assert ddc.calls()[-1] == ["--bus", "11", "setvcp", "10", "80"]
+    assert ["--bus", "11", "setvcp", "10", "80"] in ddc.calls()
 
 
 def test_restore_state_without_name(screens, store, start):

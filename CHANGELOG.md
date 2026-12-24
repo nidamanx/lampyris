@@ -9,9 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A monitor waking up from sleep could stay dimmed: it can report a brightness that is
-  neither the dimmed nor the original one, which `restore` took for a change by hand.
-  `restore` now always sets external monitors back to the saved brightness.
+- A monitor waking up from sleep could stay dimmed: for some seconds it can report
+  another brightness and then load its own last one again, losing what was written.
+  `restore` now waits until the monitor reports the dimmed brightness (up to 30
+  seconds), always sets it back to the saved brightness and checks that it stays.
 - `dim` saves a monitor's brightness only when two readings in a row agree, so that a
   corrupted reading is not kept as the original.
 
